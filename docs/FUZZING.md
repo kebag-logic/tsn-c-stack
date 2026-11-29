@@ -45,8 +45,10 @@ The [dictionary](../fuzz/avtp_control.dict) lists field values and the harness i
 Captured frames can be added as seeds with [import_pcap.py](../fuzz/import_pcap.py), before or after any job.
 It reads classic pcap files, drops C-tags and S-tags and replaces the MAC addresses with the harness identities.
 It refuses a file that is not a classic Ethernet capture, naming it, and reports and skips a truncated record.
+It cuts a frame longer than a record's 255 octets, and reports the cut.
 Imported seeds keep the entity and stream identifiers of the captured devices. Keep them out of the repository.
-`--self-test` checks the importer on synthetic captures.
+`--self-test` imports synthetic captures and compares the name and content of every seed written.
+Its cases cover all four pcap magics, the link-type and file refusals, tags, other EtherTypes and subtypes, repeats, the address rewriting, long frames and truncations.
 
 ```sh
 python3 fuzz/import_pcap.py --out "$FUZZ_WORK/seeds" capture.pcap
@@ -57,9 +59,12 @@ python3 fuzz/import_pcap.py --self-test
 
 [run_job.sh](../fuzz/run_job.sh) runs one restartable job: one libFuzzer process on one harness, for a given seed and time.
 Under a lock, each job rebuilds what changed and writes the generated seeds once for each build of `make_seeds`.
-It then adds every seed of `$FUZZ_WORK/seeds/HARNESS` that the shared corpus `$FUZZ_WORK/corpus/HARNESS` lacks.
+It then adds every seed of `$FUZZ_WORK/seeds/HARNESS` that the shared corpus `$FUZZ_WORK/corpus/HARNESS` lacks or holds with other content.
+So a seed that `make_seeds` regenerated with new content replaces the corpus copy of the same name.
 So generated and imported seeds reach the corpus in either order, and concurrent jobs are safe.
 A stopped job loses only its own time. Each run appends to `$FUZZ_WORK/logs/HARNESS-SEED.log`, so a restart keeps the earlier log.
+Each run names its artifacts `SEED-START-PID-KIND-HASH`, its own run name first, and classifies its exit by those alone.
+A finding of another job on the same harness does not change it.
 
 ```sh
 FUZZ_WORK="$FUZZ_WORK" fuzz/run_job.sh acmp 7 1200
@@ -72,23 +77,24 @@ Replace `{seed}` with any positive integer; use a different seed for each concur
 |---|---|---|
 | 0 | The time ended without a finding. | Nothing. |
 | 1 | A finding: a crash, leak, sanitizer report, broken invariant or OOM, with a `crash-`, `leak-` or `oom-` input. | Reproduce it as below. |
-| 2 | A usage error, including a `FUZZ_WORK` inside the checkout. | Fix the command. |
+| 2 | A usage error, including a `FUZZ_WORK` inside the checkout, through any symlinked path. | Fix the command. |
 | 3 | A setup failure: the build or seeding failed, or libFuzzer stopped without writing an input. | Read the job's standard error and log. |
 | 4 | Only a timeout, with a `timeout-` input. | Triage it as below. |
+| 5 | libFuzzer was stopped by a signal, such as a queue's SIGTERM, without writing an input. | Restart the job if its time is still wanted. |
 
 A `slow-unit-` input is information, not a finding, and does not change the exit status.
 
 ## Reproduce a finding
 
-A finding's input is in `$FUZZ_WORK/artifacts/HARNESS/`.
+A finding's input is in `$FUZZ_WORK/artifacts/HARNESS/`, named after the run that wrote it; the run's header line in the log names that prefix.
 The job's log names the sanitizer report or the broken invariant.
 Run the harness on that input to reproduce it, and minimise it before writing a regression test.
 Write the minimised input under `FUZZ_WORK`, so that nothing lands in the checkout:
 
 ```sh
-"$FUZZ_WORK/build/fuzz_acmp" "$FUZZ_WORK/artifacts/acmp/crash-HASH"
+"$FUZZ_WORK/build/fuzz_acmp" "$FUZZ_WORK/artifacts/acmp/RUN-crash-HASH"
 "$FUZZ_WORK/build/fuzz_acmp" -minimize_crash=1 -runs=100000 \
-  -exact_artifact_path="$FUZZ_WORK/minimized-acmp" "$FUZZ_WORK/artifacts/acmp/crash-HASH"
+  -exact_artifact_path="$FUZZ_WORK/minimized-acmp" "$FUZZ_WORK/artifacts/acmp/RUN-crash-HASH"
 ```
 
 Triage a timeout by replaying its input alone on an idle core, as in the first command.
