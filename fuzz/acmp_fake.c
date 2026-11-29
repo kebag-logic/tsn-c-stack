@@ -16,6 +16,9 @@
 // A sink or source index past the configured ones, for the refusal paths.
 #define FUZZ_ACMP_INDEX_SPAN 8u
 #define FUZZ_ACMP_OTHER_CONTROLLER (FUZZ_CONTROLLER_ID + 1u)
+// IEEE 1722.1-2021 Table B.1: the ACMP multicast destination, spelled here
+// rather than taken from acmp.h, so a wrong core constant fails its check.
+#define ORACLE_ACMP_MULTICAST UINT64_C(0x91e0f0010000)
 // Each source's stream: destinations in the MAAP pool (IEEE 1722-2016 B.4),
 // on VLAN 2, the IEEE 802.1Q default SR class VLAN.
 #define FUZZ_STREAM_MAC_BASE UINT64_C(0x91e0f0000000)
@@ -45,7 +48,7 @@ static void check_sink(const struct acmp_fake *fake, unsigned interface, unsigne
 // multicast address, from the MAC of the interface that sends it.
 static void check_sent_addresses(const struct acmp_fake *fake, unsigned interface, const uint8_t *frame)
 {
-	FUZZ_REQUIRE(layout_mac(frame + ETH_DESTINATION) == ACMP_MULTICAST_MAC,
+	FUZZ_REQUIRE(layout_mac(frame + ETH_DESTINATION) == ORACLE_ACMP_MULTICAST,
 		     "sent ACMPDU goes to the ACMP multicast address");
 	FUZZ_REQUIRE(layout_mac(frame + ETH_SOURCE) == fake->cfg.mac[interface],
 		     "sent ACMPDU comes from its interface's MAC");

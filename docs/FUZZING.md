@@ -15,7 +15,7 @@ The harnesses are a separate CMake project. The library build and its [gates](VE
 | [fuzz_maap](../fuzz/fuzz_maap.c) | `maap_rx` | Probing eight addresses; then timers, polls, operational changes, refused sends, release and restart. | Every port call names the instance's interface. Every sent frame is one 60-octet MAAPDU from the instance's MAC. A PROBE or ANNOUNCE goes to the MAAP multicast address and requests a range in the pool ([IEEE 1722-2016](https://standards.ieee.org/ieee/1722/5979/) B.4, Tables B.9 and B.10). A DEFEND goes to a prober that was heard and reports only held addresses as conflicting. A timer waits in the probe window while probes remain and in the announce window after (B.3.4, Table B.8). Published ranges lie in the pool. |
 
 The library has no AECP or PTP parser. The cores read gPTP state through the `gptp` port, so neither has a harness here.
-The checks spell their protocol values in the harness rather than reading them from the core's headers, so a wrong core constant cannot pass its own check.
+The address and timer-window checks spell their protocol values in the harness rather than reading them from the core's headers, so a wrong core constant cannot pass its own check.
 
 Each input is a sequence of records, described in [fuzz_record.h](../fuzz/fuzz_record.h) and [fuzz_ops.h](../fuzz/fuzz_ops.h).
 A record is one operation octet, one length octet and that many payload octets.
