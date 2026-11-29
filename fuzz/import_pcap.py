@@ -17,7 +17,9 @@ A record that runs past the end of its file is reported and skipped. The PDU
 bodies keep their entity and stream identifiers, so keep imported seeds out of
 the repository. Exits non-zero, naming the file, for a file that is not a
 classic Ethernet pcap file.
---self-test imports synthetic captures and checks every rule above.
+A frame longer than a record's 255 octets is cut, and the cut is reported.
+--self-test imports synthetic captures and checks every rule above, comparing
+the name and content of every seed written.
 """
 import argparse
 import hashlib
@@ -92,14 +94,20 @@ def neutral_addresses(frame):
 def write_seed(out, harness, frame):
     directory = out / harness
     directory.mkdir(parents=True, exist_ok=True)
+    if len(frame) > RECORD_MAX:
+        print(f"a {len(frame)}-octet frame is cut to the {RECORD_MAX} octets of one record", file=sys.stderr)
     payload = frame[:RECORD_MAX]
     name = "capture-" + hashlib.sha1(payload).hexdigest()[:12]
     (directory / name).write_bytes(bytes([RECORD_RX, len(payload)]) + payload)
 
 
 def import_captures(out, captures):
-    """Write the seeds of every capture; return the number of distinct frames."""
+    """Write the seeds of every capture; return how many frames were written.
+
+    A repeated frame is skipped, so the count is that of distinct frames.
+    """
     seen = set()
+    written = 0
     for capture in captures:
         for raw in frames(capture):
             frame = untagged(raw)
@@ -111,24 +119,48 @@ def import_captures(out, captures):
             seen.add(frame)
             for harness in HARNESSES[frame[14]]:
                 write_seed(out, harness, frame)
-    return len(seen)
+            written += 1
+    return written
 
 
 # ---- self-test ------------------------------------------------------------
+# Each case imports a synthetic capture and compares every seed written, name
+# and content, with what the rules above give. The expected values are spelled
+# here, not taken from the importer's tables, so a wrong table entry fails.
 
-def synthetic_frame(subtype, tags=()):
-    out = bytes.fromhex("91e0f0010000") + bytes.fromhex("0a0000000009")
+# The harness identities of fuzz_ops.h and the ADP multicast destination.
+TEST_PEER = bytes.fromhex("020000000002")
+TEST_ENTITY = bytes.fromhex("020000000001")
+TEST_GROUP = bytes.fromhex("91e0f0010000")
+TEST_INDIVIDUAL = bytes.fromhex("0a0000000007")
+TEST_SOURCE = bytes.fromhex("0a0000000009")
+# The harnesses each control subtype reaches (IEEE 1722-2016 Table 6).
+TEST_ROUTES = {0xFA: ["acmp_adp", "adp"], 0xFC: ["acmp"], 0xFE: ["maap"]}
+# Classic pcap magic numbers: microsecond and nanosecond, as each byte order
+# writes them.
+TEST_MAGICS = {"usec": 0xA1B2C3D4, "nsec": 0xA1B23C4D}
+
+
+def test_frame(subtype, destination=TEST_GROUP, tags=(), ethertype=0x22F0, body_octets=67):
+    out = destination + TEST_SOURCE
     for tpid in tags:
-        out += struct.pack(">HH", tpid, 2)
-    return out + struct.pack(">H", ETHERTYPE_AVTP) + bytes([subtype]) + bytes(67)
+        out += tpid.to_bytes(2, "big") + (2).to_bytes(2, "big")
+    return out + ethertype.to_bytes(2, "big") + bytes([subtype]) + bytes(range(body_octets))
 
 
-def synthetic_capture(frames_in, order="<", truncate_last=0):
-    out = struct.pack(order + "IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, LINKTYPE_ETHERNET)
-    for i, frame in enumerate(frames_in):
-        body = frame[:len(frame) - truncate_last] if i == len(frames_in) - 1 else frame
-        out += struct.pack(order + "IIII", 0, 0, len(frame), len(frame)) + body
-    return out
+def test_capture(frames_in, order="<", magic=TEST_MAGICS["usec"], linktype=1, tail=b""):
+    out = struct.pack(order + "IHHiIII", magic, 2, 4, 0, 0, 65535, linktype)
+    for frame in frames_in:
+        out += struct.pack(order + "IIII", 0, 0, len(frame), len(frame)) + frame
+    return out + tail
+
+
+def expected_seeds(subtype, destination=TEST_GROUP, body_octets=67):
+    """The seeds of one frame: untagged, from the peer, and its destination."""
+    frame = destination + TEST_PEER + b"\x22\xf0" + bytes([subtype]) + bytes(range(body_octets))
+    record = frame[:255]
+    name = "capture-" + hashlib.sha1(record).hexdigest()[:12]
+    return {f"{harness}/{name}": b"\x00" + bytes([len(record)]) + record for harness in TEST_ROUTES[subtype]}
 
 
 def check(condition, what):
@@ -137,32 +169,73 @@ def check(condition, what):
 
 
 def run_case(work, name, content):
-    """Import one synthetic capture; return the written seeds, or the error."""
+    """Import one capture: (count, {seed name: content}), or the refusal text."""
     capture = work / f"{name}.pcap"
     capture.write_bytes(content)
     out = work / name
     try:
-        import_captures(out, [capture])
+        count = import_captures(out, [capture])
     except CaptureError as error:
         return str(error)
-    return {str(f.relative_to(out)): f.read_bytes() for f in out.rglob("*") if f.is_file()}
+    return count, {str(f.relative_to(out)): f.read_bytes() for f in out.rglob("*") if f.is_file()}
+
+
+def check_formats(work):
+    """Every magic in each byte order; tags, other EtherTypes, other subtypes, repeats."""
+    frames = [test_frame(0xFA), test_frame(0xFC, tags=(0x8100,)), test_frame(0xFE, tags=(0x88A8, 0x8100)),
+              test_frame(0xFA, ethertype=0x0800), test_frame(0x02), test_frame(0xFA)]
+    want = {**expected_seeds(0xFA), **expected_seeds(0xFC), **expected_seeds(0xFE)}
+    for order in "<>":
+        for kind, magic in TEST_MAGICS.items():
+            result = run_case(work, f"formats-{kind}-{'le' if order == '<' else 'be'}",
+                              test_capture(frames, order, magic))
+            check(result == (3, want), f"the {kind} {order} capture gives each distinct frame's seeds exactly")
+
+
+def check_addresses(work):
+    """An individual destination becomes the entity; a group one is kept."""
+    result = run_case(work, "addresses", test_capture([test_frame(0xFC, destination=TEST_INDIVIDUAL)]))
+    check(result == (1, expected_seeds(0xFC, destination=TEST_ENTITY)),
+          "an individual destination becomes the harness entity and the source the peer")
+
+
+def check_long_frame(work):
+    """A frame longer than one record is cut to the record's 255 octets."""
+    result = run_case(work, "long", test_capture([test_frame(0xFE, body_octets=250)]))
+    check(result == (1, expected_seeds(0xFE, body_octets=250)), "a long frame is cut to one record")
+
+
+def check_refusals(work):
+    """Files that are not classic Ethernet captures are refused, naming them."""
+    refusals = {"short": b"\xd4\xc3\xb2\xa1", "pcapng": bytes.fromhex("0a0d0d0a") + bytes(28),
+                "not-ethernet": test_capture([test_frame(0xFA)], linktype=105)}
+    for name, content in refusals.items():
+        result = run_case(work, name, content)
+        check(isinstance(result, str) and name in result, f"the {name} file is refused by name")
+
+
+def check_truncation(work):
+    """A truncated frame or record header ends the file; earlier frames are kept."""
+    kept = test_frame(0xFC)
+    # The cut frame is a real AVTP control frame, so writing it anyway would show.
+    cut = test_frame(0xFE)
+    cut_frame = test_capture([kept]) + struct.pack("<IIII", 0, 0, len(cut) + 4, len(cut) + 4) + cut
+    cut_header = test_capture([kept], tail=bytes(9))
+    for name, content in (("cut-frame", cut_frame), ("cut-header", cut_header)):
+        check(run_case(work, name, content) == (1, expected_seeds(0xFC)),
+              f"the {name} capture keeps the frame before the truncation")
 
 
 def self_test():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
-        tagged = [synthetic_frame(0xFA, (0x8100,)), synthetic_frame(0xFE, (0x88A8, 0x8100))]
-        seeds = run_case(work, "tags", synthetic_capture(tagged, order=">"))
-        check(sorted(name.split("/")[0] for name in seeds) == ["acmp_adp", "adp", "maap"],
-              "C-tagged ADP and stacked-tag MAAP frames reach their harnesses")
-        check(all(seed[2 + 6:2 + 12] == PEER_MAC and seed[2 + 12:2 + 14] == b"\x22\xf0" for seed in seeds.values()),
-              "every seed is untagged and comes from the harness peer")
-        check(isinstance(run_case(work, "short", b"\xd4\xc3\xb2\xa1"), str), "a short file is refused by name")
-        check(isinstance(run_case(work, "pcapng", bytes.fromhex("0a0d0d0a") + bytes(28)), str), "pcapng is refused")
-        cut = synthetic_capture([synthetic_frame(0xFC), synthetic_frame(0xFE)], truncate_last=3)
-        check(sorted(name.split("/")[0] for name in run_case(work, "truncated", cut)) == ["acmp"],
-              "a truncated last frame is skipped and the earlier one kept")
-    print("import_pcap self-test: tags, addresses, short, pcapng and truncated cases pass")
+        check_formats(work)
+        check_addresses(work)
+        check_long_frame(work)
+        check_refusals(work)
+        check_truncation(work)
+    print("import_pcap self-test: four formats, tags, EtherTypes, subtypes, repeats, addresses, "
+          "long frames, seed contents, refusals and truncations pass")
     return 0
 
 
