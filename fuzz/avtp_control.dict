@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+# libFuzzer dictionary for the ADP, ACMP and MAAP harnesses (docs/FUZZING.md).
+# Field values from IEEE 1722-2016, IEEE 1722.1-2021 and Milan v1.2, and the
+# identities in fuzz_ops.h.
+
+# IEEE 1722-2016 Table 5 EtherType and Table 6 control subtypes.
+ethertype_avtp="\x22\xf0"
+subtype_adp="\xfa"
+subtype_aecp="\xfb"
+subtype_acmp="\xfc"
+subtype_maap="\xfe"
+
+# status or valid_time with control_data_length: ADP 56 (valid_time 10),
+# ACMP 44, MAAP version 1 with 16.
+adp_length="\x00\x38"
+adp_valid_length="\x50\x38"
+acmp_length="\x00\x2c"
+maap_version_length="\x08\x10"
+
+# IEEE 1722.1-2021 Table B.1 and IEEE 1722-2016 B.4 addresses.
+avdecc_multicast="\x91\xe0\xf0\x01\x00\x00"
+maap_multicast="\x91\xe0\xf0\x00\xff\x00"
+maap_pool="\x91\xe0\xf0\x00"
+
+# fuzz_ops.h identities.
+entity_id="\x02\x00\x00\xff\xfe\x00\x00\x01"
+controller_id="\x02\x00\x00\xff\xfe\x00\x00\xc0"
+talker_0="\x02\x00\x00\xff\xfe\x00\x00\x10"
+talker_1="\x02\x00\x00\xff\xfe\x00\x00\x11"
+talker_2="\x02\x00\x00\xff\xfe\x00\x00\x12"
+talker_3="\x02\x00\x00\xff\xfe\x00\x00\x13"
+gm_id="\x02\x00\x00\xff\xfe\x00\x00\xa0"
+entity_mac="\x02\x00\x00\x00\x00\x01"
+peer_mac="\x02\x00\x00\x00\x00\x02"
+
+# Milan v1.2 Table 5.23 flags: FAST_CONNECT, STREAMING_WAIT, REGISTERING_FAILED.
+flag_fast_connect="\x00\x02"
+flag_streaming_wait="\x00\x08"
+flag_registering_failed="\x00\x40"
