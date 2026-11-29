@@ -30,6 +30,23 @@
 #define FUZZ_MAAP_COUNT 8u
 #define FUZZ_MAAP_CLOCK 0x5eed0003u
 
+// ADP and MAAP each run on one interface; every port call must name it.
+#define FUZZ_ADP_INTERFACE 0u
+#define FUZZ_MAAP_INTERFACE 0u
+
+// The fake ACMP entity (acmp_fake.h). Sinks 0 and 1 listen on interface 0
+// and sinks 2 and 3 on interface 1; sources alternate between the two, so
+// each interface carries listener and talker traffic. Interface i sends from
+// its own MAC address.
+#define FUZZ_ACMP_INTERFACES 2u
+#define FUZZ_ACMP_SINKS 4u
+#define FUZZ_ACMP_SOURCES 4u
+#define FUZZ_SINK_INTERFACE(sink) ((unsigned)(sink) / 2u)
+#define FUZZ_SOURCE_INTERFACE(source) ((unsigned)(source) % 2u)
+#define FUZZ_ACMP_MAC(interface) (FUZZ_ENTITY_MAC + (uint64_t)(interface))
+// An ACMP TIMER record advances the fake clock by its argument times this.
+#define FUZZ_ACMP_CLOCK_STEP_MS 8u
+
 // fuzz_adp.c: the payload of ADP_OP_RX is a frame for adp_rx().
 enum adp_fuzz_op {
 	ADP_OP_RX = 0,

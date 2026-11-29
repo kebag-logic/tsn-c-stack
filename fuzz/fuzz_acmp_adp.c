@@ -6,11 +6,15 @@
 //
 // Before the records play, every sink of the fake entity (acmp_fake.h) is
 // bound to its own talker, FUZZ_TALKER_ID(sink), by a well-formed BIND_RX
-// command, so each sink's discovery is running. Each input is then a record
-// sequence (fuzz_record.h, fuzz_ops.h): a receive record's payload goes to
-// acmp_adp_rx() on the interface its high nibble names, and the other records
-// expire timers, poll, and deliver SRP events, so ENTITY_AVAILABLE and
-// ENTITY_DEPARTING meet sinks in every probing state.
+// command, and the setup checks that each sink is bound and its discovery
+// runs. Each input is then a record sequence (fuzz_record.h, fuzz_ops.h): a
+// receive record's payload goes to acmp_adp_rx() on the interface its high
+// nibble names, and the other records expire timers, poll, and deliver SRP
+// events, so ENTITY_AVAILABLE and ENTITY_DEPARTING meet sinks in every
+// probing state.
+//
+// The checks are the fake ports' and the sink invariants of acmp_fake.h;
+// the owed-bound check of fuzz_acmp.c applies to acmp_rx() only.
 //
 // Build, run and reproduce: docs/FUZZING.md.
 
@@ -23,6 +27,16 @@
 #include "acmp_frame.h"
 #include "fuzz_ops.h"
 #include "fuzz_record.h"
+
+// Milan v1.2 5.5.3.5.3 and 5.6.4: the bind leaves the sink bound to its
+// talker with discovery running, so the records' ADPDUs have a sink to reach.
+static void check_bound(const struct acmp *a, unsigned sink)
+{
+	const struct acmp_sink *s = &a->sinks[sink];
+	FUZZ_REQUIRE(s->bound, "setup bind binds the sink");
+	FUZZ_REQUIRE(s->binding.talker_entity_id == FUZZ_TALKER_ID(sink), "setup bind names the sink's talker");
+	FUZZ_REQUIRE(s->disc_running, "setup bind starts discovery");
+}
 
 static void bind_sink(struct acmp *a, const struct acmp_fake *fake, unsigned sink)
 {
@@ -37,6 +51,7 @@ static void bind_sink(struct acmp *a, const struct acmp_fake *fake, unsigned sin
 	uint8_t frame[ACMP_FRAME_BYTES];
 	acmp_frame_build(&bind, FUZZ_PEER_MAC, frame);
 	FUZZ_REQUIRE(acmp_rx(a, fake->cfg.sink_interface[sink], frame, sizeof frame), "setup bind accepted");
+	check_bound(a, sink);
 }
 
 static void receive(struct acmp *a, struct acmp_fake *fake, unsigned interface, const struct fuzz_record *r)

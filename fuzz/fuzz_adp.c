@@ -10,9 +10,11 @@
 // deliver frames, timer expiries, polls, link and grandmaster changes, enable
 // changes and send refusals in any order.
 //
-// Beyond the sanitizers, the fake ports check what the core sends: every frame
-// is one 82-octet ADPDU from this entity (IEEE 1722.1-2021 Figure 6-1), and no
-// call re-enters the core.
+// Beyond the sanitizers, the fake ports check every call the core makes: each
+// names the entity's one interface; every sent frame is one 82-octet ADPDU
+// from this entity (IEEE 1722.1-2021 Figure 6-1), to the ADP multicast address
+// from the entity's MAC; each timer delay lies in its own kind's window (Milan
+// v1.2 Table 5.50 and 5.6.3.5.2); and no call re-enters the core.
 //
 // Build, run and reproduce: docs/FUZZING.md.
 
@@ -23,58 +25,98 @@
 #include "adp.h"
 #include "fuzz_ops.h"
 #include "fuzz_record.h"
+#include "pdu_layout.h"
 #include "wire.h"
 
-#define FUZZ_ADP_INTERFACE 0u
+// Oracle values, spelled here rather than taken from adp.h, so that a wrong
+// constant in the core cannot also pass its own check.
+// IEEE 1722.1-2021 Table B.1: the ADP multicast destination.
+#define ORACLE_ADP_MULTICAST UINT64_C(0x91e0f0010000)
+// Milan v1.2 Table 5.50: the advertise interval, and the largest random
+// delay before an advertisement.
+#define ORACLE_ADVERTISE_MS 5000u
+#define ORACLE_DELAY_MAX_MS 4000u
+// Milan v1.2 5.6.3.5.2: the largest random delay after the entity starts.
+#define ORACLE_STARTUP_DELAY_MAX_MS 2000u
 
 struct adp_fake {
+	const struct adp *a;
 	bool link_up;
 	bool send_refuses;
 	bool timer_armed;
 };
 
+static void check_interface(unsigned interface)
+{
+	FUZZ_REQUIRE(interface == FUZZ_ADP_INTERFACE, "ADP port call names its own interface");
+}
+
+// IEEE 1722.1-2021 Table B.1: advertisements go to the ADP
+// multicast address, from the entity's own MAC.
+static void check_sent_addresses(const uint8_t *frame)
+{
+	FUZZ_REQUIRE(layout_mac(frame + ETH_DESTINATION) == ORACLE_ADP_MULTICAST,
+		     "sent ADPDU goes to the ADP multicast address");
+	FUZZ_REQUIRE(layout_mac(frame + ETH_SOURCE) == FUZZ_ENTITY_MAC, "sent ADPDU comes from the entity's MAC");
+	FUZZ_REQUIRE(wire_be16(frame + ETH_ETHERTYPE) == AVTP_ETHERTYPE, "sent ADPDU has the AVTP EtherType");
+}
+
 // IEEE 1722.1-2021 Figure 6-1 and 6.2.2: a responder only advertises or departs.
 static void check_sent_adpdu(const uint8_t *frame)
 {
-	const uint8_t *pdu = frame + ADP_HEADER_BYTES;
-	uint8_t message_type = pdu[1] & 0x0Fu;
-	FUZZ_REQUIRE(wire_be16(frame + 12) == ADP_ETHERTYPE, "sent ADPDU has the AVTP EtherType");
-	FUZZ_REQUIRE(pdu[0] == ADP_SUBTYPE, "sent ADPDU has the ADP subtype");
+	const uint8_t *pdu = frame + ETH_HEADER_BYTES;
+	uint8_t message_type = pdu[PDU_MESSAGE_TYPE] & 0x0Fu;
+	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == ADP_SUBTYPE, "sent ADPDU has the ADP subtype");
 	FUZZ_REQUIRE(message_type == ADP_MSG_ENTITY_AVAILABLE || message_type == ADP_MSG_ENTITY_DEPARTING,
 		     "sent ADPDU is ENTITY_AVAILABLE or ENTITY_DEPARTING");
-	FUZZ_REQUIRE((wire_be16(pdu + 2) & 0x07FFu) == ADP_CONTROL_DATA_LENGTH, "sent ADPDU has length 56");
-	FUZZ_REQUIRE(wire_be64(pdu + 4) == FUZZ_ENTITY_ID, "sent ADPDU names this entity");
+	FUZZ_REQUIRE((wire_be16(pdu + PDU_STATUS_LENGTH) & PDU_LENGTH_MASK) == ADP_CONTROL_DATA_LENGTH,
+		     "sent ADPDU has length 56");
+	FUZZ_REQUIRE(wire_be64(pdu + ADPDU_ENTITY_ID) == FUZZ_ENTITY_ID, "sent ADPDU names this entity");
 }
 
 static bool fake_send(void *ctx, unsigned interface, const uint8_t *frame, size_t len)
 {
 	struct adp_fake *fake = ctx;
-	FUZZ_REQUIRE(interface == FUZZ_ADP_INTERFACE, "ADP sends on its own interface");
+	check_interface(interface);
 	FUZZ_REQUIRE(len == ADP_FRAME_BYTES, "ADP sends 82-octet frames");
+	check_sent_addresses(frame);
 	check_sent_adpdu(frame);
 	return !fake->send_refuses;
+}
+
+// The core names the timer it arms (a->timer) and, for a delay, the kind of
+// draw (a->last_draw) before calling the port; each kind has its own window.
+static void check_delay(const struct adp *a, uint32_t delay_ms)
+{
+	if (a->timer == ADP_TIMER_ADVERTISE) {
+		FUZZ_REQUIRE(delay_ms == ORACLE_ADVERTISE_MS, "ADP advertises every 5 s (Milan v1.2 Table 5.50)");
+	} else if (a->last_draw == ADP_DRAW_STARTUP) {
+		FUZZ_REQUIRE(delay_ms <= ORACLE_STARTUP_DELAY_MAX_MS,
+			     "ADP startup delay at most 2 s (Milan v1.2 5.6.3.5.2)");
+	} else {
+		FUZZ_REQUIRE(delay_ms <= ORACLE_DELAY_MAX_MS, "ADP delay at most 4 s (Milan v1.2 Table 5.50)");
+	}
 }
 
 static void fake_timer_start(void *ctx, unsigned interface, uint32_t delay_ms)
 {
 	struct adp_fake *fake = ctx;
-	(void)interface;
-	// Milan v1.2 Table 5.50: no ADP delay exceeds the advertise interval.
-	FUZZ_REQUIRE(delay_ms <= ADP_ADVERTISE_MS, "ADP timer delay within the advertise interval");
+	check_interface(interface);
+	check_delay(fake->a, delay_ms);
 	fake->timer_armed = true;
 }
 
 static void fake_timer_stop(void *ctx, unsigned interface)
 {
 	struct adp_fake *fake = ctx;
-	(void)interface;
+	check_interface(interface);
 	fake->timer_armed = false;
 }
 
 static void fake_gptp(void *ctx, unsigned interface, uint64_t *gm_id, uint8_t *domain)
 {
 	(void)ctx;
-	(void)interface;
+	check_interface(interface);
 	*gm_id = FUZZ_GM_ID;
 	*domain = FUZZ_GM_DOMAIN;
 }
@@ -82,7 +124,7 @@ static void fake_gptp(void *ctx, unsigned interface, uint64_t *gm_id, uint8_t *d
 static bool fake_link_up(void *ctx, unsigned interface)
 {
 	const struct adp_fake *fake = ctx;
-	(void)interface;
+	check_interface(interface);
 	return fake->link_up;
 }
 
@@ -148,7 +190,8 @@ static void play(struct adp *a, struct adp_fake *fake, const struct fuzz_record 
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-	struct adp_fake fake = { .link_up = true };
+	struct adp a;
+	struct adp_fake fake = { .a = &a, .link_up = true };
 	const struct adp_ports ports = {
 		.ctx = &fake,
 		.send = fake_send,
@@ -158,7 +201,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		.link_up = fake_link_up,
 		.seed = fake_seed,
 	};
-	struct adp a;
 	adp_init(&a, &entity, &ports, FUZZ_ADP_INTERFACE, 0u);
 	adp_set_enable(&a, true);
 	expire_timer(&a, &fake);

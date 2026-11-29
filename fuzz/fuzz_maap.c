@@ -10,11 +10,14 @@
 // operational changes, send refusals, and release or restart requests, so
 // PROBE, DEFEND and ANNOUNCE frames meet it in every state of Table B.7.
 //
-// Beyond the sanitizers, the fake ports check what the core sends and
-// publishes: every frame is one 60-octet MAAPDU, a PROBE or ANNOUNCE requests
-// a range in the MAAP pool (B.4, Table B.9), a DEFEND names as conflicting
-// only addresses this instance holds, and every published range lies in the
-// pool.
+// Beyond the sanitizers, the fake ports check every call the core makes: each
+// names the instance's one interface; every sent frame is one 60-octet MAAPDU
+// from the instance's MAC; a PROBE or ANNOUNCE goes to the MAAP multicast
+// address and requests a range in the pool (B.4, Tables B.9 and B.10); a
+// DEFEND goes to a prober that was heard and names as conflicting only
+// addresses this instance holds; each timer delay lies in the probe window
+// while probes remain and in the announce window after (B.3.4, Table B.8);
+// and every published range lies in the pool.
 //
 // Build, run and reproduce: docs/FUZZING.md.
 
@@ -25,91 +28,151 @@
 #include "fuzz_ops.h"
 #include "fuzz_record.h"
 #include "maap.h"
+#include "pdu_layout.h"
 #include "wire.h"
 
-#define FUZZ_MAAP_INTERFACE 0u
-// IEEE 1722-2016 Figure B.1 field offsets in the untagged frame.
-#define MAAP_O_REQUESTED 26u
-#define MAAP_O_REQUESTED_COUNT 32u
-#define MAAP_O_CONFLICT 34u
-#define MAAP_O_CONFLICT_COUNT 40u
+// Oracle values, spelled here rather than taken from maap.h, so that a wrong
+// constant in the core cannot also pass its own check.
+// IEEE 1722-2016 B.4, Tables B.9 and B.10: the pool and the MAAP multicast.
+#define ORACLE_POOL_BASE UINT64_C(0x91e0f0000000)
+#define ORACLE_POOL_SIZE 0xfe00u
+#define ORACLE_MAAP_MULTICAST UINT64_C(0x91e0f000ff00)
+// IEEE 1722-2016 B.3.4 and Table B.8: the probe and announce windows.
+#define ORACLE_PROBE_BASE_MS 500u
+#define ORACLE_PROBE_VARIATION_MS 100u
+#define ORACLE_ANNOUNCE_BASE_MS 30000u
+#define ORACLE_ANNOUNCE_VARIATION_MS 2000u
+// Distinct peer addresses remembered per input; past it, DEFEND destinations
+// are no longer matched against the peers seen.
+#define FUZZ_MAAP_PEERS 64u
 
 struct maap_fake {
 	const struct maap *m;
 	bool send_refuses;
 	bool timer_armed;
+	uint64_t peers[FUZZ_MAAP_PEERS];
+	unsigned n_peers;
+	bool peers_overflowed;
 };
 
 static bool in_pool(uint64_t base, uint64_t count)
 {
-	return base >= MAAP_POOL_BASE && base + count <= MAAP_POOL_BASE + MAAP_POOL_SIZE;
+	return base >= ORACLE_POOL_BASE && base + count <= ORACLE_POOL_BASE + ORACLE_POOL_SIZE;
 }
 
-static uint64_t mac_at(const uint8_t *p)
+static void check_interface(unsigned interface)
 {
-	return ((uint64_t)wire_be32(p) << 16) | wire_be16(p + 4);
+	FUZZ_REQUIRE(interface == FUZZ_MAAP_INTERFACE, "MAAP port call names its own interface");
 }
 
-// IEEE 1722-2016 Annex B: a DEFEND reports as conflicting only addresses held.
+static bool peer_seen(const struct maap_fake *fake, uint64_t mac)
+{
+	for (unsigned i = 0; i < fake->n_peers; ++i) {
+		if (fake->peers[i] == mac) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void remember_peer(struct maap_fake *fake, const uint8_t *frame, size_t len)
+{
+	if (len < ETH_SOURCE + 6u) {
+		return;
+	}
+	uint64_t mac = layout_mac(frame + ETH_SOURCE);
+	if (peer_seen(fake, mac)) {
+		return;
+	}
+	if (fake->n_peers == FUZZ_MAAP_PEERS) {
+		fake->peers_overflowed = true;
+		return;
+	}
+	fake->peers[fake->n_peers++] = mac;
+}
+
+// IEEE 1722-2016 Annex B: a DEFEND answers the prober whose request conflicts,
+// and reports as conflicting only addresses this instance holds.
 static void check_defend(const struct maap_fake *fake, const uint8_t *frame)
 {
-	uint64_t start = mac_at(frame + MAAP_O_CONFLICT);
-	uint16_t count = wire_be16(frame + MAAP_O_CONFLICT_COUNT);
+	const uint8_t *pdu = frame + ETH_HEADER_BYTES;
+	uint64_t destination = layout_mac(frame + ETH_DESTINATION);
+	uint64_t start = layout_mac(pdu + MAAPDU_CONFLICT);
+	uint16_t count = wire_be16(pdu + MAAPDU_CONFLICT_COUNT);
+	FUZZ_REQUIRE(fake->peers_overflowed || peer_seen(fake, destination), "DEFEND goes to a prober that was heard");
 	FUZZ_REQUIRE(count != 0u, "DEFEND reports a conflicting address");
 	FUZZ_REQUIRE(start >= fake->m->base && start + count <= fake->m->base + fake->m->count,
 		     "DEFEND reports only addresses this instance holds");
 }
 
+// IEEE 1722-2016 B.4 and Table B.10: PROBE and ANNOUNCE go to the MAAP
+// multicast address and request a range in the pool.
+static void check_request(const uint8_t *frame)
+{
+	const uint8_t *pdu = frame + ETH_HEADER_BYTES;
+	FUZZ_REQUIRE(layout_mac(frame + ETH_DESTINATION) == ORACLE_MAAP_MULTICAST,
+		     "sent PROBE or ANNOUNCE goes to the MAAP multicast address");
+	FUZZ_REQUIRE(in_pool(layout_mac(pdu + MAAPDU_REQUESTED), wire_be16(pdu + MAAPDU_REQUESTED_COUNT)),
+		     "sent PROBE or ANNOUNCE requests a range in the pool");
+}
+
 static void check_sent_maapdu(const struct maap_fake *fake, const uint8_t *frame)
 {
-	uint8_t message_type = frame[15] & 0x0Fu;
-	FUZZ_REQUIRE(wire_be16(frame + 12) == 0x22f0u, "sent MAAPDU has the AVTP EtherType");
-	FUZZ_REQUIRE(frame[14] == 0xfeu, "sent MAAPDU has the MAAP subtype");
+	const uint8_t *pdu = frame + ETH_HEADER_BYTES;
+	uint8_t message_type = pdu[PDU_MESSAGE_TYPE] & 0x0Fu;
+	FUZZ_REQUIRE(layout_mac(frame + ETH_SOURCE) == FUZZ_ENTITY_MAC, "sent MAAPDU comes from the instance's MAC");
+	FUZZ_REQUIRE(wire_be16(frame + ETH_ETHERTYPE) == AVTP_ETHERTYPE, "sent MAAPDU has the AVTP EtherType");
+	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == MAAP_SUBTYPE, "sent MAAPDU has the MAAP subtype");
 	FUZZ_REQUIRE(message_type >= MAAP_MSG_PROBE && message_type <= MAAP_MSG_ANNOUNCE,
 		     "sent MAAPDU is PROBE, DEFEND or ANNOUNCE");
-	FUZZ_REQUIRE((wire_be16(frame + 16) & 0x7FFu) == 16u, "sent MAAPDU has control_data_length 16");
+	FUZZ_REQUIRE((wire_be16(pdu + PDU_STATUS_LENGTH) & PDU_LENGTH_MASK) == MAAP_CONTROL_DATA_LENGTH,
+		     "sent MAAPDU has control_data_length 16");
 	if (message_type == MAAP_MSG_DEFEND) {
 		check_defend(fake, frame);
-		return;
+	} else {
+		check_request(frame);
 	}
-	// A DEFEND echoes the peer's requested range; PROBE and ANNOUNCE name ours.
-	FUZZ_REQUIRE(in_pool(mac_at(frame + MAAP_O_REQUESTED), wire_be16(frame + MAAP_O_REQUESTED_COUNT)),
-		     "sent PROBE or ANNOUNCE requests a range in the pool");
 }
 
 static bool fake_send(void *ctx, unsigned interface, const uint8_t *frame, size_t len)
 {
 	struct maap_fake *fake = ctx;
-	FUZZ_REQUIRE(interface == FUZZ_MAAP_INTERFACE, "MAAP sends on its own interface");
+	check_interface(interface);
 	FUZZ_REQUIRE(len == MAAP_FRAME_BYTES, "MAAP sends 60-octet frames");
 	check_sent_maapdu(fake, frame);
 	return !fake->send_refuses;
 }
 
-// IEEE 1722-2016 B.3.4: probe and announce delays lie in their windows.
+// IEEE 1722-2016 B.3.4: while probes remain to be sent (probe_count, B.3.6.3)
+// the timer waits a probe interval; once they are all sent, an announce one.
 static void fake_timer_start(void *ctx, unsigned interface, uint32_t delay_ms)
 {
 	struct maap_fake *fake = ctx;
-	(void)interface;
-	bool probe = delay_ms >= MAAP_PROBE_BASE_MS && delay_ms <= MAAP_PROBE_BASE_MS + MAAP_PROBE_VARIATION_MS;
-	bool announce = delay_ms >= MAAP_ANNOUNCE_BASE_MS &&
-			delay_ms <= MAAP_ANNOUNCE_BASE_MS + MAAP_ANNOUNCE_VARIATION_MS;
-	FUZZ_REQUIRE(probe || announce, "MAAP timer delay in the probe or announce window");
+	check_interface(interface);
+	if (fake->m->probe_count != 0u) {
+		FUZZ_REQUIRE(delay_ms >= ORACLE_PROBE_BASE_MS &&
+			     delay_ms <= ORACLE_PROBE_BASE_MS + ORACLE_PROBE_VARIATION_MS,
+			     "MAAP probing waits in the probe window");
+	} else {
+		FUZZ_REQUIRE(delay_ms >= ORACLE_ANNOUNCE_BASE_MS &&
+			     delay_ms <= ORACLE_ANNOUNCE_BASE_MS + ORACLE_ANNOUNCE_VARIATION_MS,
+			     "MAAP defending waits in the announce window");
+	}
 	fake->timer_armed = true;
 }
 
 static void fake_timer_stop(void *ctx, unsigned interface)
 {
 	struct maap_fake *fake = ctx;
-	(void)interface;
+	check_interface(interface);
 	fake->timer_armed = false;
 }
 
 static void fake_range(void *ctx, unsigned interface, uint64_t base, uint16_t count, bool valid)
 {
 	(void)ctx;
-	(void)interface;
 	(void)valid;
+	check_interface(interface);
 	FUZZ_REQUIRE(count == 0u || in_pool(base, count), "published range lies in the pool");
 }
 
@@ -127,9 +190,10 @@ static void expire_timer(struct maap *m, struct maap_fake *fake)
 	}
 }
 
-static void receive(struct maap *m, const struct fuzz_record *r)
+static void receive(struct maap *m, struct maap_fake *fake, const struct fuzz_record *r)
 {
 	uint8_t *frame = fuzz_frame_copy(r);
+	remember_peer(fake, frame, r->len);
 	maap_rx(m, frame, r->len);
 	free(frame);
 }
@@ -150,7 +214,7 @@ static void play(struct maap *m, struct maap_fake *fake, const struct fuzz_recor
 	bool on = (fuzz_arg(r) & 1u) != 0u;
 	switch (FUZZ_OP(r->op, MAAP_OP_COUNT)) {
 	case MAAP_OP_RX:
-		receive(m, r);
+		receive(m, fake, r);
 		break;
 	case MAAP_OP_TIMER:
 		expire_timer(m, fake);

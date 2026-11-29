@@ -8,24 +8,31 @@
 #include <string.h>
 
 #include "fuzz_ops.h"
+#include "pdu_layout.h"
 #include "wire.h"
 
 // Start 10 s before the 32-bit millisecond wrap, so that deadlines cross it.
 #define FUZZ_ACMP_CLOCK_START UINT32_C(0xFFFFD8F0)
-// One TIMER record advances the clock by its argument times this step.
-#define FUZZ_ACMP_CLOCK_STEP_MS 8u
 // A sink or source index past the configured ones, for the refusal paths.
 #define FUZZ_ACMP_INDEX_SPAN 8u
 #define FUZZ_ACMP_OTHER_CONTROLLER (FUZZ_CONTROLLER_ID + 1u)
-// IEEE 1722.1-2021 Figure 8-1 field offsets within the ACMPDU.
-#define ACMPDU_TALKER 20u
-#define ACMPDU_LISTENER 28u
+// Each source's stream: destinations in the MAAP pool (IEEE 1722-2016 B.4),
+// on VLAN 2, the IEEE 802.1Q default SR class VLAN.
+#define FUZZ_STREAM_MAC_BASE UINT64_C(0x91e0f0000000)
+#define FUZZ_STREAM_VLAN 2u
 
-static struct acmp_fake *fake_of(void *ctx)
+// Every port and environment callback enters here: it counts the call (see
+// acmp_fake.h, port_calls) and returns the fake.
+static struct acmp_fake *count_port_call(void *ctx)
 {
 	struct acmp_fake *fake = ctx;
 	fake->port_calls++;
 	return fake;
+}
+
+static void check_interface(const struct acmp_fake *fake, unsigned interface)
+{
+	FUZZ_REQUIRE(interface < fake->cfg.n_interfaces, "ACMP port call names a configured interface");
 }
 
 static void check_sink(const struct acmp_fake *fake, unsigned interface, unsigned sink)
@@ -34,56 +41,69 @@ static void check_sink(const struct acmp_fake *fake, unsigned interface, unsigne
 	FUZZ_REQUIRE(interface == fake->cfg.sink_interface[sink], "port call names the sink's interface");
 }
 
+// IEEE 1722.1-2021 8.2.1 and Table B.1: every ACMPDU goes to the ACMP
+// multicast address, from the MAC of the interface that sends it.
+static void check_sent_addresses(const struct acmp_fake *fake, unsigned interface, const uint8_t *frame)
+{
+	FUZZ_REQUIRE(layout_mac(frame + ETH_DESTINATION) == ACMP_MULTICAST_MAC,
+		     "sent ACMPDU goes to the ACMP multicast address");
+	FUZZ_REQUIRE(layout_mac(frame + ETH_SOURCE) == fake->cfg.mac[interface],
+		     "sent ACMPDU comes from its interface's MAC");
+	FUZZ_REQUIRE(wire_be16(frame + ETH_ETHERTYPE) == ACMP_ETHERTYPE, "sent ACMPDU has the AVTP EtherType");
+}
+
 // IEEE 1722.1-2021 Figure 8-1 and Table 8-2: the core sends PROBE_TX_COMMAND
 // as a listener and otherwise only responses, each naming this entity.
 static void check_sent_acmpdu(const struct acmp_fake *fake, const uint8_t *frame)
 {
-	const uint8_t *pdu = frame + ACMP_HEADER_BYTES;
-	uint8_t message_type = pdu[1] & 0x0Fu;
+	const uint8_t *pdu = frame + ETH_HEADER_BYTES;
+	uint8_t message_type = pdu[PDU_MESSAGE_TYPE] & 0x0Fu;
 	bool command = message_type == ACMP_MSG_PROBE_TX_COMMAND;
-	FUZZ_REQUIRE(wire_be16(frame + 12) == ACMP_ETHERTYPE, "sent ACMPDU has the AVTP EtherType");
-	FUZZ_REQUIRE(pdu[0] == ACMP_SUBTYPE, "sent ACMPDU has the ACMP subtype");
-	FUZZ_REQUIRE((wire_be16(pdu + 2) & 0x07FFu) == ACMP_CONTROL_DATA_LENGTH, "sent ACMPDU has length 44");
+	uint64_t talker = wire_be64(pdu + ACMPDU_TALKER);
+	uint64_t listener = wire_be64(pdu + ACMPDU_LISTENER);
+	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == ACMP_SUBTYPE, "sent ACMPDU has the ACMP subtype");
+	FUZZ_REQUIRE((wire_be16(pdu + PDU_STATUS_LENGTH) & PDU_LENGTH_MASK) == ACMP_CONTROL_DATA_LENGTH,
+		     "sent ACMPDU has length 44");
 	FUZZ_REQUIRE(command || (message_type & 1u) != 0u, "sent ACMPDU is PROBE_TX_COMMAND or a response");
-	FUZZ_REQUIRE(!command || wire_be64(pdu + ACMPDU_LISTENER) == fake->cfg.entity_id, "sent probe names this listener");
-	FUZZ_REQUIRE(wire_be64(pdu + ACMPDU_TALKER) == fake->cfg.entity_id ||
-		     wire_be64(pdu + ACMPDU_LISTENER) == fake->cfg.entity_id,
+	FUZZ_REQUIRE(!command || listener == fake->cfg.entity_id, "sent probe names this listener");
+	FUZZ_REQUIRE(talker == fake->cfg.entity_id || listener == fake->cfg.entity_id,
 		     "sent ACMPDU names this entity as talker or listener");
 }
 
 static bool fake_send(void *ctx, unsigned interface, const uint8_t *frame, size_t len)
 {
-	struct acmp_fake *fake = fake_of(ctx);
-	FUZZ_REQUIRE(interface < fake->cfg.n_interfaces, "ACMP sends on a configured interface");
+	struct acmp_fake *fake = count_port_call(ctx);
+	check_interface(fake, interface);
 	FUZZ_REQUIRE(len == ACMP_FRAME_BYTES, "ACMP sends 70-octet frames");
+	check_sent_addresses(fake, interface, frame);
 	check_sent_acmpdu(fake, frame);
 	return !fake->send_refuses;
 }
 
 static uint32_t fake_now_ms(void *ctx)
 {
-	return fake_of(ctx)->now_ms;
+	return count_port_call(ctx)->now_ms;
 }
 
 static void fake_timer(void *ctx, unsigned interface, bool armed, uint32_t deadline_ms)
 {
-	struct acmp_fake *fake = fake_of(ctx);
-	FUZZ_REQUIRE(interface < fake->cfg.n_interfaces, "ACMP arms a configured interface's timer");
+	struct acmp_fake *fake = count_port_call(ctx);
+	check_interface(fake, interface);
 	fake->timer_armed[interface] = armed;
 	fake->timer_at[interface] = deadline_ms;
 }
 
 static void fake_gptp(void *ctx, unsigned interface, uint64_t *gm_id, uint8_t *domain)
 {
-	struct acmp_fake *fake = fake_of(ctx);
-	FUZZ_REQUIRE(interface < fake->cfg.n_interfaces, "ACMP samples a configured interface's gPTP");
+	struct acmp_fake *fake = count_port_call(ctx);
+	check_interface(fake, interface);
 	*gm_id = FUZZ_GM_ID;
 	*domain = FUZZ_GM_DOMAIN;
 }
 
 static uint32_t fake_seed(void *ctx)
 {
-	(void)fake_of(ctx);
+	(void)count_port_call(ctx);
 	return 0x5eed0002u;
 }
 
@@ -91,7 +111,7 @@ static void fake_admit(void *ctx, unsigned interface, unsigned sink, bool bound,
 {
 	(void)bound;
 	(void)talker;
-	check_sink(fake_of(ctx), interface, sink);
+	check_sink(count_port_call(ctx), interface, sink);
 }
 
 static void fake_publish(void *ctx, unsigned interface, unsigned sink, bool bound, bool started,
@@ -101,37 +121,37 @@ static void fake_publish(void *ctx, unsigned interface, unsigned sink, bool boun
 	(void)started;
 	(void)stream_id;
 	(void)moved;
-	check_sink(fake_of(ctx), interface, sink);
+	check_sink(count_port_call(ctx), interface, sink);
 }
 
 static bool fake_locked(void *ctx, uint64_t *controller)
 {
-	struct acmp_fake *fake = fake_of(ctx);
+	struct acmp_fake *fake = count_port_call(ctx);
 	*controller = FUZZ_ACMP_OTHER_CONTROLLER;
 	return fake->locked;
 }
 
 static void fake_source(void *ctx, unsigned index, struct acmp_source_state *out)
 {
-	struct acmp_fake *fake = fake_of(ctx);
+	struct acmp_fake *fake = count_port_call(ctx);
 	FUZZ_REQUIRE(index < fake->cfg.n_sources, "ACMP reads a configured source");
 	out->dest_mac_valid = fake->source_valid;
 	out->stream.stream_id = FUZZ_ENTITY_ID + index;
-	out->stream.dest_mac = UINT64_C(0x91e0f0000000) + index;
-	out->stream.vlan_id = 2u;
+	out->stream.dest_mac = FUZZ_STREAM_MAC_BASE + index;
+	out->stream.vlan_id = FUZZ_STREAM_VLAN;
 	out->asking_failed = !fake->source_valid;
 }
 
 static void fake_srp(void *ctx, unsigned sink, const struct acmp_stream *stream)
 {
-	struct acmp_fake *fake = fake_of(ctx);
+	struct acmp_fake *fake = count_port_call(ctx);
 	(void)stream;
 	FUZZ_REQUIRE(sink < fake->cfg.n_sinks, "ACMP reserves for a configured sink");
 }
 
 static void fake_sink_event(void *ctx, unsigned sink)
 {
-	struct acmp_fake *fake = fake_of(ctx);
+	struct acmp_fake *fake = count_port_call(ctx);
 	FUZZ_REQUIRE(sink < fake->cfg.n_sinks, "ACMP reports a configured sink");
 }
 
@@ -144,13 +164,13 @@ static void fill_config(struct acmp_config *cfg)
 	cfg->n_sinks = FUZZ_ACMP_SINKS;
 	cfg->n_sources = FUZZ_ACMP_SOURCES;
 	for (unsigned i = 0; i < FUZZ_ACMP_INTERFACES; ++i) {
-		cfg->mac[i] = FUZZ_ENTITY_MAC + i;
+		cfg->mac[i] = FUZZ_ACMP_MAC(i);
 	}
 	for (unsigned k = 0; k < FUZZ_ACMP_SINKS; ++k) {
-		cfg->sink_interface[k] = (uint8_t)(k / 2u);
+		cfg->sink_interface[k] = (uint8_t)FUZZ_SINK_INTERFACE(k);
 	}
 	for (unsigned k = 0; k < FUZZ_ACMP_SOURCES; ++k) {
-		cfg->source_interface[k] = (uint8_t)(k % 2u);
+		cfg->source_interface[k] = (uint8_t)FUZZ_SOURCE_INTERFACE(k);
 	}
 }
 
@@ -208,7 +228,7 @@ static void play_sink_event(struct acmp *a, unsigned op, uint8_t arg)
 	} else if (op == ACMP_OP_STARTED) {
 		(void)acmp_set_started(a, index, flag);
 	} else if (op == ACMP_OP_LISTENER_REGISTERED) {
-		(void)acmp_listener_registered(a, index % FUZZ_ACMP_INTERFACES, index, flag);
+		(void)acmp_listener_registered(a, FUZZ_SOURCE_INTERFACE(index), index, flag);
 	} else {
 		(void)acmp_declaring(a, index);
 	}

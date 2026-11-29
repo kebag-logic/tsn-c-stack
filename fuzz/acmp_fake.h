@@ -4,12 +4,15 @@
 // Fake ACMP ports and the record player shared by the two ACMP harnesses,
 // fuzz_acmp.c (acmp_rx) and fuzz_acmp_adp.c (acmp_adp_rx).
 //
-// The fake entity has two interfaces, four sinks and four sources, and a
-// clock that starts just before the 32-bit millisecond wrap. Its ports check
-// every call against the configuration (interface and sink indices) and every
-// sent frame against the ACMPDU layout (IEEE 1722.1-2021 Figure 8-1). The
-// player maps every record except a received frame onto the core's other
-// inputs; each harness supplies its own receive function.
+// The fake entity has two interfaces, four sinks and four sources (fuzz_ops.h),
+// and a clock that starts just before the 32-bit millisecond wrap. Its ports
+// check every call: each interface argument is a configured interface, and the
+// sink's own where a sink is named; each sink or source index is configured.
+// Each sent frame is checked against the ACMPDU layout (IEEE 1722.1-2021
+// Figure 8-1) and its addresses: to the ACMP multicast address (Table B.1),
+// from the sending interface's own MAC. The player maps every record except a
+// received frame onto the core's other inputs; each harness supplies its own
+// receive function.
 //
 // Build, run and reproduce: docs/FUZZING.md.
 
@@ -20,11 +23,8 @@
 #include <stdint.h>
 
 #include "acmp.h"
+#include "fuzz_ops.h"
 #include "fuzz_record.h"
-
-#define FUZZ_ACMP_INTERFACES 2u
-#define FUZZ_ACMP_SINKS 4u
-#define FUZZ_ACMP_SOURCES 4u
 
 struct acmp_fake {
 	uint32_t now_ms;
@@ -33,6 +33,8 @@ struct acmp_fake {
 	bool source_valid;
 	bool timer_armed[FUZZ_ACMP_INTERFACES];
 	uint32_t timer_at[FUZZ_ACMP_INTERFACES];
+	// Every port and environment call, so fuzz_acmp.c can check that a
+	// declined frame makes none (docs/PORTING.md, ACMP owed bound).
 	unsigned port_calls;
 	struct acmp_ports ports;
 	struct acmp_env env;
