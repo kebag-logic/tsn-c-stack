@@ -26,6 +26,7 @@
 #include "fuzz_ops.h"
 #include "fuzz_record.h"
 #include "maap.h"
+#include "pdu_layout.h"
 #include "wire.h"
 
 #define SEED_PATH_MAX 512u
@@ -116,7 +117,7 @@ static void build_adpdu(uint64_t entity_id, unsigned interface, uint8_t message_
 // IEEE 1722.1-2021 6.2.2.7: a discover's entity_id is its target, 0 for all.
 static void build_discover(uint64_t target, uint8_t frame[ADP_FRAME_BYTES])
 {
-	build_adpdu(target, 0u, ADP_MSG_ENTITY_DISCOVER, 0u, frame);
+	build_adpdu(target, FUZZ_ADP_INTERFACE, ADP_MSG_ENTITY_DISCOVER, 0u, frame);
 }
 
 static void seed_adp_lifecycle(const uint8_t discover[ADP_FRAME_BYTES])
@@ -146,15 +147,22 @@ static void seed_adp(void)
 	seed_frame("adp", "discover-self", ADP_OP_RX, frame, sizeof frame);
 	build_discover(FUZZ_TALKER_ID(0), frame);
 	seed_frame("adp", "discover-other", ADP_OP_RX, frame, sizeof frame);
-	build_adpdu(FUZZ_TALKER_ID(0), 0u, ADP_MSG_ENTITY_AVAILABLE, 1u, frame);
+	build_adpdu(FUZZ_TALKER_ID(0), FUZZ_ADP_INTERFACE, ADP_MSG_ENTITY_AVAILABLE, 1u, frame);
 	seed_frame("adp", "available", ADP_OP_RX, frame, sizeof frame);
 	seed_frame("adp", "short", ADP_OP_RX, frame, ADP_FRAME_BYTES - 1u);
 }
 
 // ---- ACMP: Figure 8-1 layouts -------------------------------------------
 
+// The stream a talker reports in its probe answer: a locally administered
+// StreamID and a destination in the MAAP pool (IEEE 1722-2016 B.4).
 #define SEED_STREAM_ID UINT64_C(0x020000fffe001000)
 #define SEED_STREAM_MAC UINT64_C(0x91e0f0000100)
+// VLAN 2, the IEEE 802.1Q default SR class VLAN.
+#define SEED_STREAM_VLAN 2u
+// The longest TIMER step a record can take, 255 x 8 ms = 2.04 s.
+#define SEED_LONGEST_STEP 255u
+#define SEED_LONGEST_STEP_MS (SEED_LONGEST_STEP * FUZZ_ACMP_CLOCK_STEP_MS)
 
 // A command or response naming the fake entity as talker and listener.
 static struct acmp_fields acmp_to_entity(uint8_t message_type)
@@ -182,7 +190,7 @@ static struct acmp_fields acmp_probe_answer(void)
 	f.message_type = ACMP_MSG_PROBE_TX_RESPONSE;
 	f.stream_id = SEED_STREAM_ID;
 	f.dest_mac = SEED_STREAM_MAC;
-	f.vlan_id = 2u;
+	f.vlan_id = SEED_STREAM_VLAN;
 	f.connection_count = 1u;
 	f.flags = ACMP_FLAG_FAST_CONNECT;
 	return f;
@@ -227,17 +235,23 @@ static void seed_acmp_settle(void)
 	seed_close(&s);
 }
 
-// Refused sends fill the owed set until binds are declined, then drain it.
+// While sends are refused each BIND_RX owes two frames, its response and its
+// first probe (Milan v1.2 5.5.3.5.3), so half of ACMP_OWED_MAX binds fill the
+// owed set and the two after them are declined (docs/PORTING.md, ACMP owed
+// bound). Then sends resume and polls drain the set.
+#define SEED_OWED_BINDS (ACMP_OWED_MAX / 2u + 2u)
+
 static void seed_acmp_owed(void)
 {
 	struct seed s;
 	seed_open(&s, "acmp", "owed-bound");
 	seed_op(&s, ACMP_OP_SEND_REFUSES, 1u);
-	for (uint16_t sink = 0; sink < 6u; ++sink) {
+	for (uint16_t command = 0; command < SEED_OWED_BINDS; ++command) {
+		unsigned sink = command % FUZZ_ACMP_SINKS;
 		struct acmp_fields f = acmp_bind();
-		f.listener_uid = sink % 4u;
-		f.sequence_id = sink;
-		seed_acmp_fields(&s, sink % 4u / 2u, &f);
+		f.listener_uid = (uint16_t)sink;
+		f.sequence_id = command;
+		seed_acmp_fields(&s, FUZZ_SINK_INTERFACE(sink), &f);
 	}
 	seed_op(&s, ACMP_OP_SEND_REFUSES, 0u);
 	for (unsigned i = 0; i < ACMP_OWED_MAX; ++i) {
@@ -247,14 +261,20 @@ static void seed_acmp_owed(void)
 }
 
 // Unanswered probes walk the retry and timeout states (Milan v1.2 5.5.3.5.16).
+// A retry cycle waits TMR_NO_RESP twice, TMR_RETRY once and a random delay of
+// up to TMR_DELAY_MAX (Milan v1.2 Table 5.26), and each TIMER record delivers
+// at most one expiry, so a cycle takes five of the longest steps; eight cover
+// more than one and a half cycles.
+#define SEED_RETRY_STEPS 8u
+
 static void seed_acmp_timeouts(void)
 {
 	struct seed s;
 	seed_open(&s, "acmp", "probe-timeouts");
 	struct acmp_fields f = acmp_bind();
 	seed_acmp_fields(&s, 0u, &f);
-	for (unsigned i = 0; i < 8u; ++i) {
-		seed_op(&s, ACMP_OP_TIMER, 255u);
+	for (unsigned i = 0; i < SEED_RETRY_STEPS; ++i) {
+		seed_op(&s, ACMP_OP_TIMER, SEED_LONGEST_STEP);
 	}
 	seed_close(&s);
 }
@@ -273,7 +293,7 @@ static void seed_acmp(void)
 static void seed_discovery_frame(struct seed *s, unsigned sink, uint8_t message_type, uint32_t index)
 {
 	uint8_t frame[ADP_FRAME_BYTES];
-	unsigned interface = sink / 2u;
+	unsigned interface = FUZZ_SINK_INTERFACE(sink);
 	build_adpdu(FUZZ_TALKER_ID(sink), interface, message_type, index, frame);
 	seed_record(s, ACMP_OP_RX | (interface << 4), frame, sizeof frame);
 }
@@ -286,7 +306,7 @@ static void seed_acmp_adp_sequence(unsigned sink)
 	struct seed s;
 	seed_open(&s, "acmp_adp", name);
 	seed_discovery_frame(&s, sink, ADP_MSG_ENTITY_AVAILABLE, 1u);
-	seed_op(&s, ACMP_OP_TIMER | ((sink / 2u) << 4), 255u);
+	seed_op(&s, ACMP_OP_TIMER | (FUZZ_SINK_INTERFACE(sink) << 4), SEED_LONGEST_STEP);
 	seed_discovery_frame(&s, sink, ADP_MSG_ENTITY_AVAILABLE, 2u);
 	seed_discovery_frame(&s, sink, ADP_MSG_ENTITY_AVAILABLE, 1u);
 	seed_discovery_frame(&s, sink, ADP_MSG_ENTITY_DEPARTING, 0u);
@@ -294,13 +314,18 @@ static void seed_acmp_adp_sequence(unsigned sink)
 }
 
 // Silence past valid_time expires the discovery (Milan v1.2 5.6.4.5.4).
+// adp_build() advertises valid_time ADP_VALID_TIME, in 2 s units (IEEE
+// 1722.1-2021 6.2.2.5); two steps more than it spans pass the deadline.
+#define SEED_VALID_TIME_MS (ADP_VALID_TIME * ACMP_VALID_TIME_UNIT_MS)
+#define SEED_EXPIRY_STEPS (SEED_VALID_TIME_MS / SEED_LONGEST_STEP_MS + 2u)
+
 static void seed_acmp_adp_expiry(void)
 {
 	struct seed s;
 	seed_open(&s, "acmp_adp", "valid-time-expiry");
 	seed_discovery_frame(&s, 0u, ADP_MSG_ENTITY_AVAILABLE, 1u);
-	for (unsigned i = 0; i < 12u; ++i) {
-		seed_op(&s, ACMP_OP_TIMER, 255u);
+	for (unsigned i = 0; i < SEED_EXPIRY_STEPS; ++i) {
+		seed_op(&s, ACMP_OP_TIMER, SEED_LONGEST_STEP);
 	}
 	seed_close(&s);
 }
@@ -308,7 +333,7 @@ static void seed_acmp_adp_expiry(void)
 static void seed_acmp_adp(void)
 {
 	make_dir("acmp_adp");
-	for (unsigned sink = 0; sink < 4u; ++sink) {
+	for (unsigned sink = 0; sink < FUZZ_ACMP_SINKS; ++sink) {
 		seed_acmp_adp_sequence(sink);
 	}
 	seed_acmp_adp_expiry();
@@ -362,7 +387,7 @@ static const struct maap_ports seed_maap_ports = {
 static void build_own_probe(uint8_t frame[MAAP_FRAME_BYTES])
 {
 	struct maap m;
-	if (!maap_init(&m, &seed_maap_ports, 0u, FUZZ_ENTITY_MAC, FUZZ_MAAP_COUNT) || !maap_begin(&m, 0u)) {
+	if (!maap_init(&m, &seed_maap_ports, FUZZ_MAAP_INTERFACE, FUZZ_ENTITY_MAC, FUZZ_MAAP_COUNT) || !maap_begin(&m, 0u)) {
 		fprintf(stderr, "make_seeds: MAAP refused the harness configuration\n");
 		exit(1);
 	}
@@ -372,16 +397,17 @@ static void build_own_probe(uint8_t frame[MAAP_FRAME_BYTES])
 // The same frame from a peer, as message_type; IEEE 1722-2016 Figure B.1.
 static void as_peer(uint8_t frame[MAAP_FRAME_BYTES], uint8_t message_type)
 {
-	wire_put_be(frame + 6, FUZZ_PEER_MAC, 6);
-	frame[15] = message_type;
+	wire_put_be(frame + ETH_SOURCE, FUZZ_PEER_MAC, 6);
+	frame[ETH_HEADER_BYTES + PDU_MESSAGE_TYPE] = message_type;
 }
 
 // A peer's DEFEND to this instance names the requested range as conflicting.
 static void as_defend(uint8_t frame[MAAP_FRAME_BYTES])
 {
 	as_peer(frame, MAAP_MSG_DEFEND);
-	wire_put_be(frame, FUZZ_ENTITY_MAC, 6);
-	memcpy(frame + 34, frame + 26, 8);
+	uint8_t *pdu = frame + ETH_HEADER_BYTES;
+	wire_put_be(frame + ETH_DESTINATION, FUZZ_ENTITY_MAC, 6);
+	memcpy(pdu + MAAPDU_CONFLICT, pdu + MAAPDU_REQUESTED, MAAPDU_RANGE_BYTES);
 }
 
 // Probing to the end, then a peer's PROBE of the held range draws a DEFEND.
