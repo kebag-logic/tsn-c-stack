@@ -141,14 +141,14 @@ TEST_ROUTES = {0xFA: ["acmp_adp", "adp"], 0xFC: ["acmp"], 0xFE: ["maap"]}
 TEST_MAGICS = {"usec": 0xA1B2C3D4, "nsec": 0xA1B23C4D}
 
 
-def test_frame(subtype, destination=TEST_GROUP, tags=(), ethertype=0x22F0, body_octets=67):
+def synthetic_frame(subtype, destination=TEST_GROUP, tags=(), ethertype=0x22F0, body_octets=67):
     out = destination + TEST_SOURCE
     for tpid in tags:
         out += tpid.to_bytes(2, "big") + (2).to_bytes(2, "big")
     return out + ethertype.to_bytes(2, "big") + bytes([subtype]) + bytes(range(body_octets))
 
 
-def test_capture(frames_in, order="<", magic=TEST_MAGICS["usec"], linktype=1, tail=b""):
+def synthetic_capture(frames_in, order="<", magic=TEST_MAGICS["usec"], linktype=1, tail=b""):
     out = struct.pack(order + "IHHiIII", magic, 2, 4, 0, 0, 65535, linktype)
     for frame in frames_in:
         out += struct.pack(order + "IIII", 0, 0, len(frame), len(frame)) + frame
@@ -182,33 +182,33 @@ def run_case(work, name, content):
 
 def check_formats(work):
     """Every magic in each byte order; tags, other EtherTypes, other subtypes, repeats."""
-    frames = [test_frame(0xFA), test_frame(0xFC, tags=(0x8100,)), test_frame(0xFE, tags=(0x88A8, 0x8100)),
-              test_frame(0xFA, ethertype=0x0800), test_frame(0x02), test_frame(0xFA)]
+    frames = [synthetic_frame(0xFA), synthetic_frame(0xFC, tags=(0x8100,)), synthetic_frame(0xFE, tags=(0x88A8, 0x8100)),
+              synthetic_frame(0xFA, ethertype=0x0800), synthetic_frame(0x02), synthetic_frame(0xFA)]
     want = {**expected_seeds(0xFA), **expected_seeds(0xFC), **expected_seeds(0xFE)}
     for order in "<>":
         for kind, magic in TEST_MAGICS.items():
             result = run_case(work, f"formats-{kind}-{'le' if order == '<' else 'be'}",
-                              test_capture(frames, order, magic))
+                              synthetic_capture(frames, order, magic))
             check(result == (3, want), f"the {kind} {order} capture gives each distinct frame's seeds exactly")
 
 
 def check_addresses(work):
     """An individual destination becomes the entity; a group one is kept."""
-    result = run_case(work, "addresses", test_capture([test_frame(0xFC, destination=TEST_INDIVIDUAL)]))
+    result = run_case(work, "addresses", synthetic_capture([synthetic_frame(0xFC, destination=TEST_INDIVIDUAL)]))
     check(result == (1, expected_seeds(0xFC, destination=TEST_ENTITY)),
           "an individual destination becomes the harness entity and the source the peer")
 
 
 def check_long_frame(work):
     """A frame longer than one record is cut to the record's 255 octets."""
-    result = run_case(work, "long", test_capture([test_frame(0xFE, body_octets=250)]))
+    result = run_case(work, "long", synthetic_capture([synthetic_frame(0xFE, body_octets=250)]))
     check(result == (1, expected_seeds(0xFE, body_octets=250)), "a long frame is cut to one record")
 
 
 def check_refusals(work):
     """Files that are not classic Ethernet captures are refused, naming them."""
     refusals = {"short": b"\xd4\xc3\xb2\xa1", "pcapng": bytes.fromhex("0a0d0d0a") + bytes(28),
-                "not-ethernet": test_capture([test_frame(0xFA)], linktype=105)}
+                "not-ethernet": synthetic_capture([synthetic_frame(0xFA)], linktype=105)}
     for name, content in refusals.items():
         result = run_case(work, name, content)
         check(isinstance(result, str) and name in result, f"the {name} file is refused by name")
@@ -216,11 +216,11 @@ def check_refusals(work):
 
 def check_truncation(work):
     """A truncated frame or record header ends the file; earlier frames are kept."""
-    kept = test_frame(0xFC)
+    kept = synthetic_frame(0xFC)
     # The cut frame is a real AVTP control frame, so writing it anyway would show.
-    cut = test_frame(0xFE)
-    cut_frame = test_capture([kept]) + struct.pack("<IIII", 0, 0, len(cut) + 4, len(cut) + 4) + cut
-    cut_header = test_capture([kept], tail=bytes(9))
+    cut = synthetic_frame(0xFE)
+    cut_frame = synthetic_capture([kept]) + struct.pack("<IIII", 0, 0, len(cut) + 4, len(cut) + 4) + cut
+    cut_header = synthetic_capture([kept], tail=bytes(9))
     for name, content in (("cut-frame", cut_frame), ("cut-header", cut_header)):
         check(run_case(work, name, content) == (1, expected_seeds(0xFC)),
               f"the {name} capture keeps the frame before the truncation")
