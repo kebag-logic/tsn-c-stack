@@ -110,6 +110,11 @@ The template list does not claim to enumerate every value-dependent diagnostic v
 To regenerate, run `python3 scripts/assertion_templates.py --write --selftest --work build-assertion-templates`.
 Review changes to the [generated list](../scripts/assertion-defaults.json). CI uses `--check`.
 
+## Receive-path fuzzing
+
+The [receive-path fuzz harnesses](FUZZING.md) run as a separate, time-bounded campaign, outside `validate.py`.
+They need Clang's libFuzzer runtime. A finding becomes a failing host test before its fix.
+
 ## Bare-metal RV32
 
 Both targets are mandatory for every PR. The separate [bare-metal CI job](../.github/workflows/quality.yml)
