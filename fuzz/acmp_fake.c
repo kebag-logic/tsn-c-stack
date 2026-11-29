@@ -13,7 +13,8 @@
 
 // Start 10 s before the 32-bit millisecond wrap, so that deadlines cross it.
 #define FUZZ_ACMP_CLOCK_START UINT32_C(0xFFFFD8F0)
-// A sink or source index past the configured ones, for the refusal paths.
+// Sink and source events draw their index from 0 to 7: 0 to 3 are configured,
+// and 4 to 7 reach the refusal paths.
 #define FUZZ_ACMP_INDEX_SPAN 8u
 #define FUZZ_ACMP_OTHER_CONTROLLER (FUZZ_CONTROLLER_ID + 1u)
 // IEEE 1722.1-2021 Table B.1: the ACMP multicast destination, spelled here
@@ -52,7 +53,7 @@ static void check_sent_addresses(const struct acmp_fake *fake, unsigned interfac
 		     "sent ACMPDU goes to the ACMP multicast address");
 	FUZZ_REQUIRE(layout_mac(frame + ETH_SOURCE) == fake->cfg.mac[interface],
 		     "sent ACMPDU comes from its interface's MAC");
-	FUZZ_REQUIRE(wire_be16(frame + ETH_ETHERTYPE) == ACMP_ETHERTYPE, "sent ACMPDU has the AVTP EtherType");
+	FUZZ_REQUIRE(wire_be16(frame + ETH_ETHERTYPE) == AVTP_ETHERTYPE, "sent ACMPDU has the AVTP EtherType");
 }
 
 // IEEE 1722.1-2021 Figure 8-1 and Table 8-2: the core sends PROBE_TX_COMMAND

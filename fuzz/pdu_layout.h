@@ -50,16 +50,18 @@
 #define ACMPDU_FLAGS 50u
 #define ACMPDU_VLAN_ID 52u
 
-// IEEE 1722-2016 Figure B.1 MAAPDU: version 1 and control_data_length 16
-// (B.2.3, B.2.1), then stream_id, the requested range and the conflict range,
-// each a 6-octet start and a 2-octet count.
+// IEEE 1722-2016 Figure B.1 MAAPDU: after subtype and message_type, a 16-bit
+// word of maap_version (5 bits, B.2.3) above control_data_length (11 bits,
+// B.2.1); then stream_id, the requested range and the conflict range, each a
+// 6-octet start and a 2-octet count.
 #define MAAPDU_REQUESTED 12u
 #define MAAPDU_REQUESTED_COUNT 18u
 #define MAAPDU_CONFLICT 20u
 #define MAAPDU_CONFLICT_COUNT 26u
 #define MAAPDU_RANGE_BYTES 8u
-#define MAAP_VERSION_LENGTH 0x0810u
+#define MAAP_VERSION 1u
 #define MAAP_CONTROL_DATA_LENGTH 16u
+#define MAAP_VERSION_LENGTH ((MAAP_VERSION << 11) | MAAP_CONTROL_DATA_LENGTH)
 
 // A 6-octet MAC address field, as the low 48 bits.
 static inline uint64_t layout_mac(const uint8_t *p)

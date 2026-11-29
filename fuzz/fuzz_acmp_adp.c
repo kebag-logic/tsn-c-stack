@@ -9,9 +9,10 @@
 // command, and the setup checks that each sink is bound and its discovery
 // runs. Each input is then a record sequence (fuzz_record.h, fuzz_ops.h): a
 // receive record's payload goes to acmp_adp_rx() on the interface its high
-// nibble names, and the other records expire timers, poll, and deliver SRP
-// events, so ENTITY_AVAILABLE and ENTITY_DEPARTING meet sinks in every
-// probing state.
+// nibble names, and the other records play the shared player's other inputs
+// (acmp_fake.h): timer expiries, polls, send refusals, locks, source validity,
+// SRP and stream-start events, so ENTITY_AVAILABLE and ENTITY_DEPARTING meet
+// sinks in every probing state.
 //
 // The checks are the fake ports' and the sink invariants of acmp_fake.h;
 // the owed-bound check of fuzz_acmp.c applies to acmp_rx() only.

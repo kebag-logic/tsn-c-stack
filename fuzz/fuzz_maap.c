@@ -12,7 +12,7 @@
 //
 // Beyond the sanitizers, the fake ports check every call the core makes: each
 // names the instance's one interface; every sent frame is one 60-octet MAAPDU
-// from the instance's MAC; a PROBE or ANNOUNCE goes to the MAAP multicast
+// of maap_version 1 (B.2.3) from the instance's MAC; a PROBE or ANNOUNCE goes to the MAAP multicast
 // address and requests a range in the pool (B.4, Tables B.9 and B.10); a
 // DEFEND goes to a prober that was heard and names as conflicting only
 // addresses this instance holds; each timer delay lies in the probe window
@@ -125,8 +125,8 @@ static void check_sent_maapdu(const struct maap_fake *fake, const uint8_t *frame
 	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == MAAP_SUBTYPE, "sent MAAPDU has the MAAP subtype");
 	FUZZ_REQUIRE(message_type >= MAAP_MSG_PROBE && message_type <= MAAP_MSG_ANNOUNCE,
 		     "sent MAAPDU is PROBE, DEFEND or ANNOUNCE");
-	FUZZ_REQUIRE((wire_be16(pdu + PDU_STATUS_LENGTH) & PDU_LENGTH_MASK) == MAAP_CONTROL_DATA_LENGTH,
-		     "sent MAAPDU has control_data_length 16");
+	FUZZ_REQUIRE(wire_be16(pdu + PDU_STATUS_LENGTH) == MAAP_VERSION_LENGTH,
+		     "sent MAAPDU has maap_version 1 and control_data_length 16");
 	if (message_type == MAAP_MSG_DEFEND) {
 		check_defend(fake, frame);
 	} else {
