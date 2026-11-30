@@ -13,16 +13,20 @@ addresses: the source becomes the harnesses' peer, and an individual
 destination becomes the harnesses' entity. Each distinct frame is written as a
 one-record seed (fuzz_record.h) into the directory of every harness that
 receives its subtype: ADP to adp and acmp_adp, ACMP to acmp and MAAP to maap.
-A record that runs past the end of its file is reported and skipped. The PDU
-bodies keep their entity and stream identifiers, so keep imported seeds out of
-the repository. Exits non-zero, naming the file, for a file that is not a
-classic Ethernet pcap file.
-A frame longer than a record's 255 octets is cut, and the cut is reported.
---self-test imports synthetic captures and checks every rule above, comparing
-the name and content of every seed written.
+A record that runs past the end of its file is reported, naming the file and
+the octet offset, and skipped. A frame longer than a record's 255 octets is
+cut, and the cut is reported with the frame's length. The PDU bodies keep
+their entity and stream identifiers, so keep imported seeds out of the
+repository. Exits 1, naming the file, for a file that is not a classic
+Ethernet pcap file.
+--self-test imports synthetic captures and checks every rule above: the name
+and content of every seed written, every report on standard error, and the
+exit status of a refusal.
 """
 import argparse
+import contextlib
 import hashlib
+import io
 from pathlib import Path
 import struct
 import sys
@@ -149,6 +153,11 @@ def synthetic_frame(subtype, destination=TEST_GROUP, tags=(), ethertype=0x22F0, 
 
 
 def synthetic_capture(frames_in, order="<", magic=TEST_MAGICS["usec"], linktype=1, tail=b""):
+    """A classic pcap file of frames_in, in struct byte order `order`.
+
+    magic and linktype fill the file header; tail is raw octets after the last
+    record, for the truncation cases.
+    """
     out = struct.pack(order + "IHHiIII", magic, 2, 4, 0, 0, 65535, linktype)
     for frame in frames_in:
         out += struct.pack(order + "IIII", 0, 0, len(frame), len(frame)) + frame
@@ -169,49 +178,61 @@ def check(condition, what):
 
 
 def run_case(work, name, content):
-    """Import one capture: (count, {seed name: content}), or the refusal text."""
+    """Import one capture: (count, {seed name: content}, its reports), or the refusal text.
+
+    The reports on standard error are captured, so the self-test checks them
+    and prints none of them.
+    """
     capture = work / f"{name}.pcap"
     capture.write_bytes(content)
     out = work / name
+    reports = io.StringIO()
     try:
-        count = import_captures(out, [capture])
+        with contextlib.redirect_stderr(reports):
+            count = import_captures(out, [capture])
     except CaptureError as error:
         return str(error)
-    return count, {str(f.relative_to(out)): f.read_bytes() for f in out.rglob("*") if f.is_file()}
+    seeds = {str(f.relative_to(out)): f.read_bytes() for f in out.rglob("*") if f.is_file()}
+    return count, seeds, reports.getvalue()
 
 
 def check_formats(work):
     """Every magic in each byte order; tags, other EtherTypes, other subtypes, repeats."""
-    frames = [synthetic_frame(0xFA), synthetic_frame(0xFC, tags=(0x8100,)), synthetic_frame(0xFE, tags=(0x88A8, 0x8100)),
-              synthetic_frame(0xFA, ethertype=0x0800), synthetic_frame(0x02), synthetic_frame(0xFA)]
+    case_frames = [synthetic_frame(0xFA), synthetic_frame(0xFC, tags=(0x8100,)),
+                   synthetic_frame(0xFE, tags=(0x88A8, 0x8100)), synthetic_frame(0xFA, ethertype=0x0800),
+                   synthetic_frame(0x02), synthetic_frame(0xFA)]
     want = {**expected_seeds(0xFA), **expected_seeds(0xFC), **expected_seeds(0xFE)}
-    for order in "<>":
+    for order, endian in (("<", "le"), (">", "be")):
         for kind, magic in TEST_MAGICS.items():
-            result = run_case(work, f"formats-{kind}-{'le' if order == '<' else 'be'}",
-                              synthetic_capture(frames, order, magic))
-            check(result == (3, want), f"the {kind} {order} capture gives each distinct frame's seeds exactly")
+            result = run_case(work, f"formats-{kind}-{endian}", synthetic_capture(case_frames, order, magic))
+            check(result == (3, want, ""), f"the {kind} {endian} capture gives each distinct frame's seeds exactly")
 
 
 def check_addresses(work):
     """An individual destination becomes the entity; a group one is kept."""
     result = run_case(work, "addresses", synthetic_capture([synthetic_frame(0xFC, destination=TEST_INDIVIDUAL)]))
-    check(result == (1, expected_seeds(0xFC, destination=TEST_ENTITY)),
+    check(result == (1, expected_seeds(0xFC, destination=TEST_ENTITY), ""),
           "an individual destination becomes the harness entity and the source the peer")
 
 
 def check_long_frame(work):
-    """A frame longer than one record is cut to the record's 255 octets."""
+    """A frame longer than one record is cut to the record's 255 octets, and the cut reported."""
     result = run_case(work, "long", synthetic_capture([synthetic_frame(0xFE, body_octets=250)]))
-    check(result == (1, expected_seeds(0xFE, body_octets=250)), "a long frame is cut to one record")
+    check(result[:2] == (1, expected_seeds(0xFE, body_octets=250)), "a long frame is cut to one record")
+    check("265-octet frame is cut" in result[2], "the cut is reported with the frame's length")
 
 
 def check_refusals(work):
-    """Files that are not classic Ethernet captures are refused, naming them."""
+    """Files that are not classic Ethernet captures are refused, naming them, and the command exits 1."""
     refusals = {"short": b"\xd4\xc3\xb2\xa1", "pcapng": bytes.fromhex("0a0d0d0a") + bytes(28),
                 "not-ethernet": synthetic_capture([synthetic_frame(0xFA)], linktype=105)}
     for name, content in refusals.items():
         result = run_case(work, name, content)
         check(isinstance(result, str) and name in result, f"the {name} file is refused by name")
+        message = io.StringIO()
+        with contextlib.redirect_stderr(message):
+            status = main(["--out", str(work / f"{name}-command"), str(work / f"{name}.pcap")])
+        check(status == 1 and f"{name}.pcap" in message.getvalue(), f"the command exits 1 for the {name} file")
 
 
 def check_truncation(work):
@@ -221,9 +242,13 @@ def check_truncation(work):
     cut = synthetic_frame(0xFE)
     cut_frame = synthetic_capture([kept]) + struct.pack("<IIII", 0, 0, len(cut) + 4, len(cut) + 4) + cut
     cut_header = synthetic_capture([kept], tail=bytes(9))
-    for name, content in (("cut-frame", cut_frame), ("cut-header", cut_header)):
-        check(run_case(work, name, content) == (1, expected_seeds(0xFC)),
-              f"the {name} capture keeps the frame before the truncation")
+    # The second record starts after the 24-octet file header and the first record.
+    offset = 24 + 16 + len(kept)
+    for name, content, what in (("cut-frame", cut_frame, "frame"), ("cut-header", cut_header, "record header")):
+        result = run_case(work, name, content)
+        check(result[:2] == (1, expected_seeds(0xFC)), f"the {name} capture keeps the frame before the truncation")
+        check(f"{name}.pcap: {what} at octet {offset} is truncated" in result[2],
+              f"the {name} report names the file and the octet")
 
 
 def self_test():
@@ -235,16 +260,16 @@ def self_test():
         check_refusals(work)
         check_truncation(work)
     print("import_pcap self-test: four formats, tags, EtherTypes, subtypes, repeats, addresses, "
-          "long frames, seed contents, refusals and truncations pass")
+          "long frames, seed contents, reports, refusals, exit status and truncations pass")
     return 0
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, help="seed directory, as make_seeds writes")
     parser.add_argument("--self-test", action="store_true", help="check the importer on synthetic captures")
     parser.add_argument("captures", type=Path, nargs="*")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
     if args.out is None or not args.captures:
