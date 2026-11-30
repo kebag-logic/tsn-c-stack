@@ -53,7 +53,8 @@ static void seed_path(char path[SEED_PATH_MAX], const char *dir, const char *nam
 	int n = name != NULL ? snprintf(path, SEED_PATH_MAX, "%s/%s/%s", output_dir, dir, name)
 			     : snprintf(path, SEED_PATH_MAX, "%s/%s", output_dir, dir);
 	if (n < 0 || (size_t)n >= SEED_PATH_MAX) {
-		fprintf(stderr, "make_seeds: path too long: %s/%s/%s\n", output_dir, dir, name != NULL ? name : "");
+		fprintf(stderr, "make_seeds: path too long: %s/%s%s%s\n", output_dir, dir, name != NULL ? "/" : "",
+		        name != NULL ? name : "");
 		exit(1);
 	}
 }
