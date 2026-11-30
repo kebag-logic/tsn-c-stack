@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+# One 20-minute restartable fuzz job per harness (docs/FUZZING.md).
+# Run each line from the repository root with FUZZ_WORK set to a scratch
+# directory, replacing {seed} with a positive integer unique among running jobs.
+fuzz/run_job.sh adp {seed} 1200
+fuzz/run_job.sh acmp {seed} 1200
+fuzz/run_job.sh acmp_adp {seed} 1200
+fuzz/run_job.sh maap {seed} 1200
