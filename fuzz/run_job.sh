@@ -7,6 +7,8 @@
 #   HARNESS  adp, acmp, acmp_adp or maap
 #   SEED     the libFuzzer random seed, a positive integer
 #   SECONDS  run time, default 1200 (20 minutes)
+# ASAN_OPTIONS, when the caller sets it, replaces this script's defaults
+# (quarantine_size_mb=64:detect_leaks=1) whole.
 # FUZZ_WORK is a scratch directory outside the checkout, one per checkout. Each
 # job, under a lock, rebuilds what changed in FUZZ_WORK/build, writes the
 # generated seeds into FUZZ_WORK/seeds once per build of make_seeds, and adds
@@ -24,7 +26,7 @@
 #   0  the time ended without a finding
 #   1  a finding: a crash, leak, sanitizer report, broken invariant or OOM
 #   2  usage error
-#   3  setup failure (build, seeds, or libFuzzer stopped with no artifact)
+#   3  setup failure (work directory, log, build, seeds, or libFuzzer stopped with no artifact)
 #   4  only a timeout: replay the input alone to tell a hang from host load
 #   5  a stop (docs/FUZZING.md, Stops), with no input from this run
 set -euo pipefail

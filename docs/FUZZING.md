@@ -65,6 +65,7 @@ A seed that a later `make_seeds` no longer writes stays in `$FUZZ_WORK/seeds` an
 Each run appends to `$FUZZ_WORK/logs/HARNESS-SEED.log`, so a restart keeps the earlier log.
 Each run names its artifacts `SEED-START-PID-KIND-HASH`: its seed, its start time in Unix seconds and the job script's process ID, then libFuzzer's kind and hash. It classifies its exit by those alone.
 A finding of another job on the same harness does not change it.
+The job sets `ASAN_OPTIONS=quarantine_size_mb=64:detect_leaks=1` unless the caller has set `ASAN_OPTIONS`; a caller's value replaces both.
 
 ```sh
 FUZZ_WORK="$FUZZ_WORK" fuzz/run_job.sh acmp 7 1200
@@ -78,7 +79,7 @@ Replace `{seed}` with any positive integer; use a different seed for each concur
 | 0 | The time ended without a finding. | Nothing. |
 | 1 | A finding: a crash, leak, sanitizer report, broken invariant or OOM, with a `crash-`, `leak-` or `oom-` input. | Reproduce it as below. |
 | 2 | A usage error, including a `FUZZ_WORK` inside the checkout, through any symlinked path. | Fix the command. |
-| 3 | A setup failure: the build or seeding failed, or libFuzzer stopped without writing an input. | Read the job's standard error and log. |
+| 3 | A setup failure: the work directory or the job log cannot be written, the build or seeding failed, or libFuzzer stopped without writing an input. | Read the job's standard error and log. |
 | 4 | Only a timeout, with a `timeout-` input. | Triage it as below. |
 | 5 | A stop, as defined under [Stops](#stops), with no `crash-`, `leak-`, `oom-` or `timeout-` input from this run. | Restart the job if its time is still wanted. |
 

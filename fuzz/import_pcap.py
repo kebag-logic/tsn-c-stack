@@ -17,10 +17,9 @@ subtype: ADP to adp and acmp_adp, ACMP to acmp and MAAP to maap.
 A record that runs past the end of its file is reported, naming the file and
 the octet offset, and skipped. A frame longer than a record's 255 octets is
 cut, and the cut is reported once, with the file and the frame's length;
-repeats are found after the cut. The PDU bodies keep
-their entity and stream identifiers, so keep imported seeds out of the
-repository. Exits 1, naming the file, for a file that is not a classic
-Ethernet pcap file.
+repeats are found after the cut. The PDU bodies keep their entity and stream
+identifiers, so keep imported seeds out of the repository. Exits 1, naming the
+file, for a file that is not a classic Ethernet pcap file.
 --self-test imports synthetic captures and checks every rule above: the name
 and content of every seed written, every report on standard error, and the
 exit status of a refusal.
