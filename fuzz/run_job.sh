@@ -27,8 +27,8 @@
 #   3  setup failure (build, seeds, or libFuzzer stopped with no artifact)
 #   4  only a timeout: replay the input alone to tell a hang from host load
 #   5  a SIGTERM or SIGINT stopped the job, with no artifact. It may be sent to
-#      this script, its process group or the child running now, during setup
-#      or while libFuzzer runs; the trap below ends that child either way.
+#      this script, its process group or the step running now, during setup
+#      or while libFuzzer runs; the trap below ends that step either way.
 set -euo pipefail
 shopt -s nullglob
 
@@ -95,17 +95,17 @@ prepare() {
 }
 
 # Stops. A SIGTERM or SIGINT, sent to this script, its process group or the
-# child running now, ends the job with exit 5 at any point. Each step runs as
-# a background child: first the setup step (the lock wait, the build, the
-# seeding), then libFuzzer. Job control gives each child its own process
-# group, so the trap ends all of a child's processes with one kill, and
-# libFuzzer stops on SIGTERM as on SIGINT. The trap only records the stop and
-# signals the child; `|| :` keeps it from failing under set -e when the child
-# has already exited, so a late stop cannot change the classification.
-set -m
-child=
+# step running now, ends the job with exit 5 at any point. Each step runs as
+# a background child, and the trap sends it SIGTERM: first the setup step (the
+# lock wait, the build, the seeding), in a process group of its own so that one
+# kill ends all of its processes; then libFuzzer, in this script's process
+# group so that a signal to the group also reaches it directly. libFuzzer
+# stops on SIGTERM as on SIGINT. The trap only records the stop and signals
+# the step; `|| :` keeps it from failing under set -e when the step has already
+# exited, so a late stop cannot change the classification.
+target=
 stopped=false
-trap 'stopped=true; interrupted=true; [[ -z $child ]] || kill -TERM -- "-$child" 2>/dev/null || :' INT TERM
+trap 'stopped=true; interrupted=true; [[ -z $target ]] || kill -TERM -- "$target" 2>/dev/null || :' INT TERM
 
 # Set rc to the child's own exit status. A trapped signal ends a wait early,
 # so wait again until a wait ends without one.
@@ -118,14 +118,27 @@ wait_for_child() {
 	done
 }
 
+# Make the step just started ($1, signalled as $2) the trap's target, and
+# signal it at once if a stop came before it could be.
+track_step() {
+	child=$1
+	target=$2
+	if $stopped; then
+		kill -TERM -- "$target" 2>/dev/null || :
+	fi
+}
+
 # $1 names the step the stop ended.
 stopped_exit() {
 	echo "$0: stopped by a signal $1, with no artifact" >&2
 	exit 5
 }
 
+# Job control (set -m) starts the setup step in a process group of its own.
+set -m
 (set -e; prepare) 9>"$work/build.lock" &
-child=$!
+set +m
+track_step "$!" "-$!"
 wait_for_child
 if $stopped; then
 	stopped_exit "during setup"
@@ -144,11 +157,7 @@ export ASAN_OPTIONS=${ASAN_OPTIONS:-quarantine_size_mb=64:detect_leaks=1}
 
 "$build/fuzz_$harness" -seed="$seed" -max_total_time="$seconds" -timeout=25 -rss_limit_mb=2048 \
 	-dict="$source_dir/avtp_control.dict" -artifact_prefix="$artifacts/$run-" "$corpus" >>"$log" 2>&1 &
-child=$!
-# A stop between the end of setup and this launch found no child to signal.
-if $stopped; then
-	kill -TERM -- "-$child" 2>/dev/null || :
-fi
+track_step "$!" "$!"
 wait_for_child
 
 ((rc == 0)) && exit 0
