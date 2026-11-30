@@ -7,13 +7,13 @@
 #   HARNESS  adp, acmp, acmp_adp or maap
 #   SEED     the libFuzzer random seed, a positive integer
 #   SECONDS  run time, default 1200 (20 minutes)
-# FUZZ_WORK is a scratch directory outside the checkout. Each job, under a
-# lock, rebuilds what changed in FUZZ_WORK/build, writes the generated seeds
-# into FUZZ_WORK/seeds once per build of make_seeds, and adds every seed of
-# FUZZ_WORK/seeds/HARNESS, generated or imported, to the shared corpus
-# FUZZ_WORK/corpus/HARNESS that it lacks. So seeds may be imported before or
-# after any job, any number of jobs may run at once, and a job that stops
-# early loses only its own time. A seed whose content make_seeds changed
+# FUZZ_WORK is a scratch directory outside the checkout, one per checkout. Each
+# job, under a lock, rebuilds what changed in FUZZ_WORK/build, writes the
+# generated seeds into FUZZ_WORK/seeds once per build of make_seeds, and adds
+# every seed of FUZZ_WORK/seeds/HARNESS, generated or imported, to the shared
+# corpus FUZZ_WORK/corpus/HARNESS that it lacks. So seeds may be imported
+# before or after any job, any number of jobs may run at once, and a job that
+# stops early loses only its own time. A seed whose content make_seeds changed
 # replaces the corpus copy of the same name. Each run appends to
 # FUZZ_WORK/logs/HARNESS-SEED.log and writes its findings to
 # FUZZ_WORK/artifacts/HARNESS/ as SEED-START-PID-KIND-HASH (START in Unix
@@ -26,9 +26,7 @@
 #   2  usage error
 #   3  setup failure (build, seeds, or libFuzzer stopped with no artifact)
 #   4  only a timeout: replay the input alone to tell a hang from host load
-#   5  a SIGTERM or SIGINT stopped the job, with no artifact. It may be sent to
-#      this script, its process group or the step running now, during setup
-#      or while libFuzzer runs; the trap below ends that step either way.
+#   5  a stop: a SIGTERM or SIGINT, and no input from this run (docs/FUZZING.md, Stops)
 set -euo pipefail
 shopt -s nullglob
 
@@ -76,13 +74,6 @@ add_seeds() {
 # The generated seeds are current while their stamp is newer than make_seeds.
 prepare() {
 	flock 9
-	# A FUZZ_WORK serves one checkout: a build configured from another
-	# checkout's source would fuzz that source instead of this one.
-	if [[ -f $build/CMakeCache.txt ]] &&
-		! grep -qxF "CMAKE_HOME_DIRECTORY:INTERNAL=$source_dir" "$build/CMakeCache.txt"; then
-		echo "$0: $build was configured from another checkout; use one FUZZ_WORK per checkout" >&2
-		return 1
-	fi
 	if [[ ! -f $build/CMakeCache.txt ]]; then
 		cmake -S "$source_dir" -B "$build" -DCMAKE_C_COMPILER=clang >/dev/null
 	fi
@@ -94,15 +85,13 @@ prepare() {
 	add_seeds
 }
 
-# Stops. A SIGTERM or SIGINT, sent to this script, its process group or the
-# step running now, ends the job with exit 5 at any point. Each step runs as
-# a background child, and the trap sends it SIGTERM: first the setup step (the
-# lock wait, the build, the seeding), in a process group of its own so that one
-# kill ends all of its processes; then libFuzzer, in this script's process
-# group so that a signal to the group also reaches it directly. libFuzzer
-# stops on SIGTERM as on SIGINT. The trap only records the stop and signals
-# the step; `|| :` keeps it from failing under set -e when the step has already
-# exited, so a late stop cannot change the classification.
+# Stops (docs/FUZZING.md, Stops). Each step runs as a background child, so that the
+# trap can signal it and the script can wait for its status. The setup step
+# (the lock wait, the build, the seeding) starts under job control (set -m) in
+# a process group of its own, so one kill ends all of its processes. libFuzzer
+# stays in this script's process group, so a signal sent to the group reaches
+# it directly. The trap records the stop and sends the step SIGTERM; `|| :`
+# keeps the trap from failing under set -e once the step has exited.
 target=
 stopped=false
 trap 'stopped=true; interrupted=true; [[ -z $target ]] || kill -TERM -- "$target" 2>/dev/null || :' INT TERM
@@ -128,9 +117,9 @@ track_step() {
 	fi
 }
 
-# $1 names the step the stop ended.
+# Report a stop with the message $1, and exit 5.
 stopped_exit() {
-	echo "$0: stopped by a signal $1, with no artifact" >&2
+	echo "$0: $1" >&2
 	exit 5
 }
 
@@ -141,7 +130,7 @@ set +m
 track_step "$!" "-$!"
 wait_for_child
 if $stopped; then
-	stopped_exit "during setup"
+	stopped_exit "stopped by a signal during setup, with no artifact"
 fi
 ((rc == 0)) || setup_failed "build or seeding of $harness, status $rc"
 
@@ -168,6 +157,6 @@ timeouts=("$artifacts/$run-"timeout-*)
 # libFuzzer exits 72 when SIGINT or SIGTERM interrupts it; a stop that came
 # before libFuzzer installed its handlers ends it with 128 plus the signal.
 if ((rc == 72)) || $stopped; then
-	stopped_exit "while libFuzzer ran; see $log"
+	stopped_exit "stopped by a signal, with no artifact; see $log"
 fi
 setup_failed "libFuzzer exited $rc without an artifact; see $log"
