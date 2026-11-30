@@ -86,7 +86,8 @@ Replace `{seed}` with any positive integer; use a different seed for each concur
 
 This is the whole contract for stopping a job:
 
-- C1, restartable: a job that ends by itself, or is stopped as C4 and C5 describe, at any moment, loses only its own time, and `FUZZ_WORK` stays usable by later and concurrent jobs.
+- C1, restartable: a job that ends by itself, or is stopped as C4 and C5 describe, loses only its own time.
+  This holds at any moment, and `FUZZ_WORK` stays usable by later and concurrent jobs.
 - C2, order: a job's exit status is the first that applies.
   It is 0 if libFuzzer ended cleanly, 1 for a finding input and 4 for only a timeout input.
   Otherwise it is 5 for a stop, and 3 for anything else.
@@ -99,7 +100,8 @@ This is the whole contract for stopping a job:
 - C6, not covered: a signal sent only to a child process of the job is not specified.
   A SIGKILL, or a stop before the script has set its handler, ends the script with 128 plus the signal number.
   After a SIGKILL to the script, its running step may outlive it.
-  A SIGKILL that reaches the build's own processes, or a host failure, can leave an unfinished program in the build directory, and later jobs then exit 3.
+  A SIGKILL that reaches the build's own processes, or a host failure, can leave an unfinished program in the build directory.
+  Later jobs then exit 3.
   Delete `FUZZ_WORK/build`, and the next job rebuilds it.
 - C7, timeout: under [timeout](https://www.gnu.org/software/coreutils/manual/html_node/timeout-invocation.html), the command exits with timeout's own status 124.
   The job log records a stop while libFuzzer runs; a stop during setup is reported on standard error only.
