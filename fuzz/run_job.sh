@@ -26,7 +26,7 @@
 #   2  usage error
 #   3  setup failure (build, seeds, or libFuzzer stopped with no artifact)
 #   4  only a timeout: replay the input alone to tell a hang from host load
-#   5  a stop: a SIGTERM or SIGINT, and no input from this run (docs/FUZZING.md, Stops)
+#   5  a stop (docs/FUZZING.md, Stops), with no input from this run
 set -euo pipefail
 shopt -s nullglob
 
@@ -71,11 +71,13 @@ add_seeds() {
 	done
 }
 
+# CMake writes its cache first: only .configured marks a finished configure.
 # The generated seeds are current while their stamp is newer than make_seeds.
 prepare() {
 	flock 9
-	if [[ ! -f $build/CMakeCache.txt ]]; then
+	if [[ ! -f $build/.configured ]]; then
 		cmake -S "$source_dir" -B "$build" -DCMAKE_C_COMPILER=clang >/dev/null
+		touch "$build/.configured"
 	fi
 	cmake --build "$build" >/dev/null
 	if [[ ! $seeds/.generated -nt $build/make_seeds ]]; then
@@ -85,13 +87,14 @@ prepare() {
 	add_seeds
 }
 
-# Stops (docs/FUZZING.md, Stops). Each step runs as a background child, so that the
-# trap can signal it and the script can wait for its status. The setup step
-# (the lock wait, the build, the seeding) starts under job control (set -m) in
-# a process group of its own, so one kill ends all of its processes. libFuzzer
-# stays in this script's process group, so a signal sent to the group reaches
-# it directly. The trap records the stop and sends the step SIGTERM; `|| :`
-# keeps the trap from failing under set -e once the step has exited.
+# Stops (docs/FUZZING.md, Stops). Each step runs as a background child, so
+# that the trap can signal it and the script can wait for its status. The
+# setup step (the lock wait, the build, the seeding) starts under job control
+# (set -m) in a process group of its own, so one kill ends all of its
+# processes. libFuzzer stays in this script's process group, so a signal sent
+# to the group reaches it directly. The trap records the stop and sends the
+# step SIGTERM; `|| :` keeps the trap from failing under set -e once the step
+# has exited.
 target=
 stopped=false
 trap 'stopped=true; interrupted=true; [[ -z $target ]] || kill -TERM -- "$target" 2>/dev/null || :' INT TERM
@@ -123,7 +126,6 @@ stopped_exit() {
 	exit 5
 }
 
-# Job control (set -m) starts the setup step in a process group of its own.
 set -m
 (set -e; prepare) 9>"$work/build.lock" &
 set +m
