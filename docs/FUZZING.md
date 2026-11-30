@@ -80,23 +80,29 @@ Replace `{seed}` with any positive integer; use a different seed for each concur
 | 2 | A usage error, including a `FUZZ_WORK` inside the checkout, through any symlinked path. | Fix the command. |
 | 3 | A setup failure: the build or seeding failed, or libFuzzer stopped without writing an input. | Read the job's standard error and log. |
 | 4 | Only a timeout, with a `timeout-` input. | Triage it as below. |
-| 5 | A stop, as defined under Stops below, with no input from this run. | Restart the job if its time is still wanted. |
+| 5 | A stop, as defined under [Stops](#stops), with no input from this run. | Restart the job if its time is still wanted. |
 
-Stops. This is the whole contract for stopping a job:
+### Stops
 
-- C1, restartable: a job ended at any moment, by any means, loses only its own time, and `FUZZ_WORK` stays usable by later and concurrent jobs.
+This is the whole contract for stopping a job:
+
+- C1, restartable: a job that ends by itself, or is stopped as C4 and C5 describe, at any moment, loses only its own time, and `FUZZ_WORK` stays usable by later and concurrent jobs.
 - C2, order: a job's exit status is the first that applies.
   It is 0 if libFuzzer ended cleanly, 1 for a finding input and 4 for only a timeout input.
-  Otherwise it is 5 for a stop, and 3.
+  Otherwise it is 5 for a stop, and 3 for anything else.
 - C3, a stop: the script received SIGTERM or SIGINT before it exited, or libFuzzer reported an interruption (its status 72).
-  In either case, this run wrote no input.
+  Either is a stop only when this run wrote no input; with an input, C2 gives 1 or 4.
 - C4, how to stop: send SIGTERM to the job script or to its process group.
   Then no build, seeding or libFuzzer process outlives the job.
 - C5, SIGINT: it acts as SIGTERM where the shell delivers it.
   A job started with SIGINT ignored, as a non-interactive shell starts its background jobs, may not see it: use SIGTERM.
 - C6, not covered: a signal sent only to a child process of the job is not specified.
   A SIGKILL, or a stop before the script has set its handler, ends the script with 128 plus the signal number.
-- C7, timeout: under [timeout](https://www.gnu.org/software/coreutils/manual/html_node/timeout-invocation.html), the command exits with timeout's own status 124, and the job log still records the interruption.
+  After a SIGKILL to the script, its running step may outlive it.
+  A SIGKILL that reaches the build's own processes, or a host failure, can leave an unfinished program in the build directory, and later jobs then exit 3.
+  Delete `FUZZ_WORK/build`, and the next job rebuilds it.
+- C7, timeout: under [timeout](https://www.gnu.org/software/coreutils/manual/html_node/timeout-invocation.html), the command exits with timeout's own status 124.
+  The job log records a stop while libFuzzer runs; a stop during setup is reported on standard error only.
 - C8, one `FUZZ_WORK` per checkout: this is an instruction, and the script does not check it.
   A build directory keeps building the source it was configured from, so a second checkout would fuzz the first one's code.
 
