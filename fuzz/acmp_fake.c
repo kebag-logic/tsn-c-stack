@@ -228,7 +228,7 @@ static void check_invariants(const struct acmp *a)
 	}
 }
 
-static void play_sink_event(struct acmp *a, unsigned op, uint8_t arg)
+static void play_indexed_event(struct acmp *a, unsigned op, uint8_t arg)
 {
 	unsigned index = arg % FUZZ_ACMP_INDEX_SPAN;
 	bool flag = (arg & 0x80u) != 0u;
@@ -266,7 +266,7 @@ void acmp_fake_play(struct acmp *a, struct acmp_fake *fake, const struct fuzz_re
 	} else if (op == ACMP_OP_SOURCE_VALID) {
 		fake->source_valid = on;
 	} else {
-		play_sink_event(a, op, fuzz_arg(r));
+		play_indexed_event(a, op, fuzz_arg(r));
 	}
 	check_invariants(a);
 }
