@@ -96,19 +96,20 @@ def neutral_addresses(frame):
     return destination + PEER_MAC + frame[12:]
 
 
-def write_seed(out, harness, payload):
+def write_seed(out, harness, record):
     """The one-record seed of a frame already cut to a record's RECORD_MAX octets."""
     directory = out / harness
     directory.mkdir(parents=True, exist_ok=True)
-    name = "capture-" + hashlib.sha1(payload).hexdigest()[:12]
-    (directory / name).write_bytes(bytes([RECORD_RX, len(payload)]) + payload)
+    name = "capture-" + hashlib.sha1(record).hexdigest()[:12]
+    (directory / name).write_bytes(bytes([RECORD_RX, len(record)]) + record)
 
 
 def import_captures(out, captures):
     """Write the seeds of every capture; return how many frames were written.
 
     A frame is cut to one record before repeats are found, so a repeated
-    record is skipped and the count is that of distinct seeds.
+    record is skipped and the count is that of distinct records, each written
+    as one seed for every harness that receives its subtype.
     """
     seen = set()
     written = 0
@@ -118,15 +119,15 @@ def import_captures(out, captures):
             if frame is None or struct.unpack(">H", frame[12:14])[0] != ETHERTYPE_AVTP:
                 continue
             whole = neutral_addresses(frame)
-            frame = whole[:RECORD_MAX]
-            if frame[14] not in HARNESSES or frame in seen:
+            record = whole[:RECORD_MAX]
+            if record[14] not in HARNESSES or record in seen:
                 continue
-            seen.add(frame)
+            seen.add(record)
             if len(whole) > RECORD_MAX:
                 print(f"{capture}: a {len(whole)}-octet frame is cut to the {RECORD_MAX} octets of one record",
                       file=sys.stderr)
-            for harness in HARNESSES[frame[14]]:
-                write_seed(out, harness, frame)
+            for harness in HARNESSES[record[14]]:
+                write_seed(out, harness, record)
             written += 1
     return written
 
