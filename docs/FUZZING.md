@@ -29,7 +29,7 @@ Files under `fuzz/` are outside them, so each starts with a prose header that st
 
 Install [Clang](https://clang.llvm.org/) with its libFuzzer runtime and [CMake](https://cmake.org/).
 The job script needs Bash, GNU coreutils and GNU diffutils, and `flock` from util-linux; the capture importer needs Python 3.
-Set `FUZZ_WORK` to a scratch directory outside the checkout, then run from the repository root:
+Set `FUZZ_WORK` to a scratch directory outside the checkout, one per checkout, then run from the repository root:
 
 ```sh
 cmake -S fuzz -B "$FUZZ_WORK/build" -DCMAKE_C_COMPILER=clang
@@ -45,9 +45,9 @@ The [dictionary](../fuzz/avtp_control.dict) lists field values and the harness i
 Captured frames can be added as seeds with [import_pcap.py](../fuzz/import_pcap.py), before or after any job.
 It reads classic pcap files, drops C-tags and S-tags and replaces the MAC addresses with the harness identities.
 It refuses a file that is not a classic Ethernet capture, naming it, and reports and skips a truncated record.
-It cuts a frame longer than a record's 255 octets, and reports the cut.
+It cuts a frame longer than a record's 255 octets, and reports the cut once, with the file and the frame's length; repeats are found after the cut.
 Imported seeds keep the entity and stream identifiers of the captured devices. Keep them out of the repository.
-`--self-test` imports synthetic captures and compares the name and content of every seed written.
+`--self-test` imports synthetic captures and checks the name and content of every seed written, every report on standard error, and the exit status of a refusal.
 Its cases cover all four pcap magics, the link-type and file refusals, tags, other EtherTypes and subtypes, repeats, the address rewriting, long frames and truncations.
 
 ```sh
@@ -78,9 +78,9 @@ Replace `{seed}` with any positive integer; use a different seed for each concur
 | 0 | The time ended without a finding. | Nothing. |
 | 1 | A finding: a crash, leak, sanitizer report, broken invariant or OOM, with a `crash-`, `leak-` or `oom-` input. | Reproduce it as below. |
 | 2 | A usage error, including a `FUZZ_WORK` inside the checkout, through any symlinked path. | Fix the command. |
-| 3 | A setup failure: the build or seeding failed, or libFuzzer stopped without writing an input. | Read the job's standard error and log. |
+| 3 | A setup failure: the build or seeding failed, `FUZZ_WORK` was built from another checkout, or libFuzzer stopped without writing an input. | Read the job's standard error and log. |
 | 4 | Only a timeout, with a `timeout-` input. | Triage it as below. |
-| 5 | A SIGTERM or SIGINT stopped the job without an input: sent to the job script, its process group or libFuzzer, as a queue's stop, `timeout` or Ctrl-C sends it. The script forwards it to libFuzzer, so no libFuzzer outlives the job. | Restart the job if its time is still wanted. Under `timeout`, the command's status is `timeout`'s own 124. |
+| 5 | A SIGTERM or SIGINT stopped the job without an input, at any point: during setup (the lock wait, the build, the seeding) or while libFuzzer ran. It may be sent to the job script, its process group or the step running, as a queue's stop, `timeout` or Ctrl-C sends it. The script ends that step's whole process group, so no build or libFuzzer outlives the job, and a stop after libFuzzer has ended does not change the status. | Restart the job if its time is still wanted. Under `timeout`, the command exits with `timeout`'s own status 124. |
 
 A `slow-unit-` input is information, not a finding, and does not change the exit status.
 
