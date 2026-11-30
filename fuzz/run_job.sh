@@ -16,8 +16,9 @@
 # early loses only its own time. A seed whose content make_seeds changed
 # replaces the corpus copy of the same name. Each run appends to
 # FUZZ_WORK/logs/HARNESS-SEED.log and writes its findings to
-# FUZZ_WORK/artifacts/HARNESS/ as SEED-START-PID-KIND-HASH, its own run name
-# first, so that each run counts only its own findings.
+# FUZZ_WORK/artifacts/HARNESS/ as SEED-START-PID-KIND-HASH (START in Unix
+# seconds, PID this script's), its own run name first, so that each run counts
+# only its own findings.
 #
 # Exit status (docs/FUZZING.md, Run), from this run's artifacts alone:
 #   0  the time ended without a finding
@@ -25,7 +26,8 @@
 #   2  usage error
 #   3  setup failure (build, seeds, or libFuzzer stopped with no artifact)
 #   4  only a timeout: replay the input alone to tell a hang from host load
-#   5  libFuzzer was interrupted by a signal, with no artifact
+#   5  a SIGTERM or SIGINT stopped the job, with no artifact: sent to this
+#      script, its process group or libFuzzer, libFuzzer stops either way
 set -euo pipefail
 shopt -s nullglob
 
@@ -90,6 +92,17 @@ status=$?
 set -e
 ((status == 0)) || setup_failed "build or seeding of $harness, status $status"
 
+# Set rc to libFuzzer's own exit status. A trapped signal ends a wait early,
+# so wait again until a wait ends without one.
+wait_for_fuzzer() {
+	while :; do
+		stopping=false
+		rc=0
+		wait "$fuzzer" || rc=$?
+		$stopping || return 0
+	done
+}
+
 # The run's name prefixes its artifacts, so the run is classified by the
 # inputs it wrote, not by libFuzzer's exit status alone or by another job's.
 run=$seed-$(date +%s)-$$
@@ -99,16 +112,26 @@ printf '=== %s run_job.sh %s seed %s for %s s, artifacts %s-*\n' "$(date -Isecon
 # A smaller allocator quarantine keeps many concurrent jobs within memory.
 # Inputs run in milliseconds; the 25 s timeout allows for a loaded host.
 export ASAN_OPTIONS=${ASAN_OPTIONS:-quarantine_size_mb=64:detect_leaks=1}
-rc=0
+
+# libFuzzer runs in the background, so that a SIGTERM or SIGINT sent to this
+# script or to its process group (a queue's stop, a time limit, a Ctrl-C)
+# reaches it through the trap and the run is still classified below. The trap
+# forwards SIGTERM, since a background job of a non-interactive shell ignores
+# SIGINT.
 "$build/fuzz_$harness" -seed="$seed" -max_total_time="$seconds" -timeout=25 -rss_limit_mb=2048 \
-	-dict="$source_dir/avtp_control.dict" -artifact_prefix="$artifacts/$run-" "$corpus" >>"$log" 2>&1 || rc=$?
+	-dict="$source_dir/avtp_control.dict" -artifact_prefix="$artifacts/$run-" "$corpus" >>"$log" 2>&1 &
+fuzzer=$!
+stopping=false
+trap 'stopping=true; kill -TERM "$fuzzer" 2>/dev/null' INT TERM
+wait_for_fuzzer
+trap - INT TERM
 
 ((rc == 0)) && exit 0
 findings=("$artifacts/$run-"crash-* "$artifacts/$run-"leak-* "$artifacts/$run-"oom-*)
 timeouts=("$artifacts/$run-"timeout-*)
 ((${#findings[@]} == 0)) || exit 1
 ((${#timeouts[@]} == 0)) || exit 4
-# libFuzzer's -interrupt_exitcode: SIGINT or SIGTERM stopped it.
+# libFuzzer exits 72 when SIGINT or SIGTERM interrupts it.
 if ((rc == 72)); then
 	echo "$0: libFuzzer was interrupted, with no artifact; see $log" >&2
 	exit 5
