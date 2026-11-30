@@ -42,6 +42,13 @@
 #define ORACLE_PROBE_VARIATION_MS 100u
 #define ORACLE_ANNOUNCE_BASE_MS 30000u
 #define ORACLE_ANNOUNCE_VARIATION_MS 2000u
+// IEEE 1722-2016 B.2: the three message types.
+#define ORACLE_MAAP_PROBE 1u
+#define ORACLE_MAAP_DEFEND 2u
+#define ORACLE_MAAP_ANNOUNCE 3u
+// IEEE 1722-2016 Figure B.1 and docs/PORTING.md, frames and buffers: the
+// 42-octet MAAP frame, padded to 60 octets.
+#define ORACLE_MAAP_FRAME_BYTES 60u
 // Distinct peer addresses remembered per input; past it, DEFEND destinations
 // are no longer matched against the peers seen.
 #define FUZZ_MAAP_PEERS 64u
@@ -123,11 +130,11 @@ static void check_sent_maapdu(const struct maap_fake *fake, const uint8_t *frame
 	FUZZ_REQUIRE(layout_mac(frame + ETH_SOURCE) == FUZZ_ENTITY_MAC, "sent MAAPDU comes from the instance's MAC");
 	FUZZ_REQUIRE(wire_be16(frame + ETH_ETHERTYPE) == AVTP_ETHERTYPE, "sent MAAPDU has the AVTP EtherType");
 	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == MAAP_SUBTYPE, "sent MAAPDU has the MAAP subtype");
-	FUZZ_REQUIRE(message_type >= MAAP_MSG_PROBE && message_type <= MAAP_MSG_ANNOUNCE,
+	FUZZ_REQUIRE(message_type >= ORACLE_MAAP_PROBE && message_type <= ORACLE_MAAP_ANNOUNCE,
 		     "sent MAAPDU is PROBE, DEFEND or ANNOUNCE");
 	FUZZ_REQUIRE(wire_be16(pdu + PDU_STATUS_LENGTH) == MAAP_VERSION_LENGTH,
 		     "sent MAAPDU has maap_version 1 and control_data_length 16");
-	if (message_type == MAAP_MSG_DEFEND) {
+	if (message_type == ORACLE_MAAP_DEFEND) {
 		check_defend(fake, frame);
 	} else {
 		check_request(frame);
@@ -138,7 +145,7 @@ static bool fake_send(void *ctx, unsigned interface, const uint8_t *frame, size_
 {
 	struct maap_fake *fake = ctx;
 	check_interface(interface);
-	FUZZ_REQUIRE(len == MAAP_FRAME_BYTES, "MAAP sends 60-octet frames");
+	FUZZ_REQUIRE(len == ORACLE_MAAP_FRAME_BYTES, "MAAP sends 60-octet frames");
 	check_sent_maapdu(fake, frame);
 	return !fake->send_refuses;
 }

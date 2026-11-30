@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kebag Logic
 // SPDX-License-Identifier: MIT
 //
-// Spec-layout ACMPDU encoder; the contract is in acmp_frame.h.
+// ACMPDU encoder; the contract is in acmp_frame.h.
 
 #include "acmp_frame.h"
 

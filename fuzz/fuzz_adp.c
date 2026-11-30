@@ -32,6 +32,14 @@
 // constant in the core cannot also pass its own check.
 // IEEE 1722.1-2021 Table B.1: the ADP multicast destination.
 #define ORACLE_ADP_MULTICAST UINT64_C(0x91e0f0010000)
+// IEEE 1722.1-2021 6.2.2.1 and 6.2.2.6: the subtype and control_data_length.
+#define ORACLE_ADP_SUBTYPE 0xFAu
+#define ORACLE_ADP_CONTROL_DATA_LENGTH 56u
+// IEEE 1722.1-2021 Figure 6-1: a 68-octet ADPDU after the 14-octet header.
+#define ORACLE_ADP_FRAME_BYTES 82u
+// IEEE 1722.1-2021 Table 6-1: the two message types a responder sends.
+#define ORACLE_ENTITY_AVAILABLE 0u
+#define ORACLE_ENTITY_DEPARTING 1u
 // Milan v1.2 Table 5.50: the advertise interval, and the largest random
 // delay before an advertisement.
 #define ORACLE_ADVERTISE_MS 5000u
@@ -66,10 +74,10 @@ static void check_sent_adpdu(const uint8_t *frame)
 {
 	const uint8_t *pdu = frame + ETH_HEADER_BYTES;
 	uint8_t message_type = pdu[PDU_MESSAGE_TYPE] & 0x0Fu;
-	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == ADP_SUBTYPE, "sent ADPDU has the ADP subtype");
-	FUZZ_REQUIRE(message_type == ADP_MSG_ENTITY_AVAILABLE || message_type == ADP_MSG_ENTITY_DEPARTING,
+	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == ORACLE_ADP_SUBTYPE, "sent ADPDU has the ADP subtype");
+	FUZZ_REQUIRE(message_type == ORACLE_ENTITY_AVAILABLE || message_type == ORACLE_ENTITY_DEPARTING,
 		     "sent ADPDU is ENTITY_AVAILABLE or ENTITY_DEPARTING");
-	FUZZ_REQUIRE((wire_be16(pdu + PDU_STATUS_LENGTH) & PDU_LENGTH_MASK) == ADP_CONTROL_DATA_LENGTH,
+	FUZZ_REQUIRE((wire_be16(pdu + PDU_STATUS_LENGTH) & PDU_LENGTH_MASK) == ORACLE_ADP_CONTROL_DATA_LENGTH,
 		     "sent ADPDU has length 56");
 	FUZZ_REQUIRE(wire_be64(pdu + ADPDU_ENTITY_ID) == FUZZ_ENTITY_ID, "sent ADPDU names this entity");
 }
@@ -78,7 +86,7 @@ static bool fake_send(void *ctx, unsigned interface, const uint8_t *frame, size_
 {
 	struct adp_fake *fake = ctx;
 	check_interface(interface);
-	FUZZ_REQUIRE(len == ADP_FRAME_BYTES, "ADP sends 82-octet frames");
+	FUZZ_REQUIRE(len == ORACLE_ADP_FRAME_BYTES, "ADP sends 82-octet frames");
 	check_sent_addresses(frame);
 	check_sent_adpdu(frame);
 	return !fake->send_refuses;

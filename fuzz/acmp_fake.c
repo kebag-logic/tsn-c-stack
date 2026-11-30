@@ -17,9 +17,18 @@
 // and 4 to 7 reach the refusal paths.
 #define FUZZ_ACMP_INDEX_SPAN 8u
 #define FUZZ_ACMP_OTHER_CONTROLLER (FUZZ_CONTROLLER_ID + 1u)
-// IEEE 1722.1-2021 Table B.1: the ACMP multicast destination, spelled here
-// rather than taken from acmp.h, so a wrong core constant fails its check.
+// Oracle values, spelled here rather than taken from acmp.h, so that a wrong
+// constant in the core cannot also pass its own check.
+// IEEE 1722.1-2021 Table B.1: the ACMP multicast destination.
 #define ORACLE_ACMP_MULTICAST UINT64_C(0x91e0f0010000)
+// IEEE 1722-2016 Table 6: the ACMP subtype.
+#define ORACLE_ACMP_SUBTYPE 0xFCu
+// IEEE 1722.1-2021 8.2.1 and Figure 8-1: a 56-octet ACMPDU after the 14-octet
+// header; control_data_length counts the 44 octets after stream_id.
+#define ORACLE_ACMP_CONTROL_DATA_LENGTH 44u
+#define ORACLE_ACMP_FRAME_BYTES 70u
+// IEEE 1722.1-2021 Table 8-2; Milan v1.2 5.5.2.2: the core's one command.
+#define ORACLE_PROBE_TX_COMMAND 0u
 // Each source's stream: destinations in the MAAP pool (IEEE 1722-2016 B.4),
 // on VLAN 2, the IEEE 802.1Q default SR class VLAN.
 #define FUZZ_STREAM_MAC_BASE UINT64_C(0x91e0f0000000)
@@ -62,11 +71,11 @@ static void check_sent_acmpdu(const struct acmp_fake *fake, const uint8_t *frame
 {
 	const uint8_t *pdu = frame + ETH_HEADER_BYTES;
 	uint8_t message_type = pdu[PDU_MESSAGE_TYPE] & 0x0Fu;
-	bool command = message_type == ACMP_MSG_PROBE_TX_COMMAND;
+	bool command = message_type == ORACLE_PROBE_TX_COMMAND;
 	uint64_t talker = wire_be64(pdu + ACMPDU_TALKER);
 	uint64_t listener = wire_be64(pdu + ACMPDU_LISTENER);
-	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == ACMP_SUBTYPE, "sent ACMPDU has the ACMP subtype");
-	FUZZ_REQUIRE((wire_be16(pdu + PDU_STATUS_LENGTH) & PDU_LENGTH_MASK) == ACMP_CONTROL_DATA_LENGTH,
+	FUZZ_REQUIRE(pdu[PDU_SUBTYPE] == ORACLE_ACMP_SUBTYPE, "sent ACMPDU has the ACMP subtype");
+	FUZZ_REQUIRE((wire_be16(pdu + PDU_STATUS_LENGTH) & PDU_LENGTH_MASK) == ORACLE_ACMP_CONTROL_DATA_LENGTH,
 		     "sent ACMPDU has length 44");
 	FUZZ_REQUIRE(command || (message_type & 1u) != 0u, "sent ACMPDU is PROBE_TX_COMMAND or a response");
 	FUZZ_REQUIRE(!command || listener == fake->cfg.entity_id, "sent probe names this listener");
@@ -78,7 +87,7 @@ static bool fake_send(void *ctx, unsigned interface, const uint8_t *frame, size_
 {
 	struct acmp_fake *fake = count_port_call(ctx);
 	check_interface(fake, interface);
-	FUZZ_REQUIRE(len == ACMP_FRAME_BYTES, "ACMP sends 70-octet frames");
+	FUZZ_REQUIRE(len == ORACLE_ACMP_FRAME_BYTES, "ACMP sends 70-octet frames");
 	check_sent_addresses(fake, interface, frame);
 	check_sent_acmpdu(fake, frame);
 	return !fake->send_refuses;
