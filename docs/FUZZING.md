@@ -80,7 +80,7 @@ Replace `{seed}` with any positive integer; use a different seed for each concur
 | 2 | A usage error, including a `FUZZ_WORK` inside the checkout, through any symlinked path. | Fix the command. |
 | 3 | A setup failure: the build or seeding failed, or libFuzzer stopped without writing an input. | Read the job's standard error and log. |
 | 4 | Only a timeout, with a `timeout-` input. | Triage it as below. |
-| 5 | A stop, as defined under [Stops](#stops), with no input from this run. | Restart the job if its time is still wanted. |
+| 5 | A stop, as defined under [Stops](#stops), with no `crash-`, `leak-`, `oom-` or `timeout-` input from this run. | Restart the job if its time is still wanted. |
 
 ### Stops
 
@@ -92,7 +92,7 @@ This is the whole contract for stopping a job:
   It is 0 if libFuzzer ended cleanly, 1 for a finding input and 4 for only a timeout input.
   Otherwise it is 5 for a stop, and 3 for anything else.
 - C3, a stop: the script received SIGTERM or SIGINT before it exited, or libFuzzer reported an interruption (its status 72).
-  Either is a stop only when this run wrote no input; with an input, C2 gives 1 or 4.
+  Either is a stop only when this run wrote no `crash-`, `leak-`, `oom-` or `timeout-` input; with one, C2 gives 1 or 4.
 - C4, how to stop: send SIGTERM to the job script or to its process group.
   Then no build, seeding or libFuzzer process outlives the job.
 - C5, SIGINT: it acts as SIGTERM where the shell delivers it.

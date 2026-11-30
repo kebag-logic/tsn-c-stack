@@ -10,10 +10,10 @@ byte order) and keeps the AVTP control frames (EtherType 0x22F0). Each frame
 loses every IEEE 802.1Q C-tag (0x8100) or S-tag (0x88A8), stacked or not,
 since the cores take untagged frames (docs/PORTING.md), and its MAC
 addresses: the source becomes the harnesses' peer, and an individual
-destination becomes the harnesses' entity. Each distinct record, a frame cut
-to one record's 255 octets, is written as a one-record seed (fuzz_record.h)
-into the directory of every harness that receives its subtype: ADP to adp and
-acmp_adp, ACMP to acmp and MAAP to maap.
+destination becomes the harnesses' entity. Each distinct record, the frame cut
+to one record's 255 octets when it is longer, is written as a one-record seed
+(fuzz_record.h) into the directory of every harness that receives its
+subtype: ADP to adp and acmp_adp, ACMP to acmp and MAAP to maap.
 A record that runs past the end of its file is reported, naming the file and
 the octet offset, and skipped. A frame longer than a record's 255 octets is
 cut, and the cut is reported once, with the file and the frame's length;
