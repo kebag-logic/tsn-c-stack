@@ -26,8 +26,9 @@
 #   2  usage error
 #   3  setup failure (build, seeds, or libFuzzer stopped with no artifact)
 #   4  only a timeout: replay the input alone to tell a hang from host load
-#   5  a SIGTERM or SIGINT stopped the job, with no artifact: sent to this
-#      script, its process group or libFuzzer, libFuzzer stops either way
+#   5  a SIGTERM or SIGINT stopped the job, with no artifact. It may be sent to
+#      this script, its process group or the child running now, during setup
+#      or while libFuzzer runs; the trap below ends that child either way.
 set -euo pipefail
 shopt -s nullglob
 
@@ -75,6 +76,13 @@ add_seeds() {
 # The generated seeds are current while their stamp is newer than make_seeds.
 prepare() {
 	flock 9
+	# A FUZZ_WORK serves one checkout: a build configured from another
+	# checkout's source would fuzz that source instead of this one.
+	if [[ -f $build/CMakeCache.txt ]] &&
+		! grep -qxF "CMAKE_HOME_DIRECTORY:INTERNAL=$source_dir" "$build/CMakeCache.txt"; then
+		echo "$0: $build was configured from another checkout; use one FUZZ_WORK per checkout" >&2
+		return 1
+	fi
 	if [[ ! -f $build/CMakeCache.txt ]]; then
 		cmake -S "$source_dir" -B "$build" -DCMAKE_C_COMPILER=clang >/dev/null
 	fi
@@ -86,22 +94,43 @@ prepare() {
 	add_seeds
 }
 
-set +e
-(set -e; prepare) 9>"$work/build.lock"
-status=$?
-set -e
-((status == 0)) || setup_failed "build or seeding of $harness, status $status"
+# Stops. A SIGTERM or SIGINT, sent to this script, its process group or the
+# child running now, ends the job with exit 5 at any point. Each step runs as
+# a background child: first the setup step (the lock wait, the build, the
+# seeding), then libFuzzer. Job control gives each child its own process
+# group, so the trap ends all of a child's processes with one kill, and
+# libFuzzer stops on SIGTERM as on SIGINT. The trap only records the stop and
+# signals the child; `|| :` keeps it from failing under set -e when the child
+# has already exited, so a late stop cannot change the classification.
+set -m
+child=
+stopped=false
+trap 'stopped=true; interrupted=true; [[ -z $child ]] || kill -TERM -- "-$child" 2>/dev/null || :' INT TERM
 
-# Set rc to libFuzzer's own exit status. A trapped signal ends a wait early,
+# Set rc to the child's own exit status. A trapped signal ends a wait early,
 # so wait again until a wait ends without one.
-wait_for_fuzzer() {
+wait_for_child() {
 	while :; do
-		stopping=false
+		interrupted=false
 		rc=0
-		wait "$fuzzer" || rc=$?
-		$stopping || return 0
+		wait "$child" || rc=$?
+		$interrupted || return 0
 	done
 }
+
+# $1 names the step the stop ended.
+stopped_exit() {
+	echo "$0: stopped by a signal $1, with no artifact" >&2
+	exit 5
+}
+
+(set -e; prepare) 9>"$work/build.lock" &
+child=$!
+wait_for_child
+if $stopped; then
+	stopped_exit "during setup"
+fi
+((rc == 0)) || setup_failed "build or seeding of $harness, status $rc"
 
 # The run's name prefixes its artifacts, so the run is classified by the
 # inputs it wrote, not by libFuzzer's exit status alone or by another job's.
@@ -113,27 +142,23 @@ printf '=== %s run_job.sh %s seed %s for %s s, artifacts %s-*\n' "$(date -Isecon
 # Inputs run in milliseconds; the 25 s timeout allows for a loaded host.
 export ASAN_OPTIONS=${ASAN_OPTIONS:-quarantine_size_mb=64:detect_leaks=1}
 
-# libFuzzer runs in the background, so that a SIGTERM or SIGINT sent to this
-# script or to its process group (a queue's stop, a time limit, a Ctrl-C)
-# reaches it through the trap and the run is still classified below. The trap
-# forwards SIGTERM, since a background job of a non-interactive shell ignores
-# SIGINT.
 "$build/fuzz_$harness" -seed="$seed" -max_total_time="$seconds" -timeout=25 -rss_limit_mb=2048 \
 	-dict="$source_dir/avtp_control.dict" -artifact_prefix="$artifacts/$run-" "$corpus" >>"$log" 2>&1 &
-fuzzer=$!
-stopping=false
-trap 'stopping=true; kill -TERM "$fuzzer" 2>/dev/null' INT TERM
-wait_for_fuzzer
-trap - INT TERM
+child=$!
+# A stop between the end of setup and this launch found no child to signal.
+if $stopped; then
+	kill -TERM -- "-$child" 2>/dev/null || :
+fi
+wait_for_child
 
 ((rc == 0)) && exit 0
 findings=("$artifacts/$run-"crash-* "$artifacts/$run-"leak-* "$artifacts/$run-"oom-*)
 timeouts=("$artifacts/$run-"timeout-*)
 ((${#findings[@]} == 0)) || exit 1
 ((${#timeouts[@]} == 0)) || exit 4
-# libFuzzer exits 72 when SIGINT or SIGTERM interrupts it.
-if ((rc == 72)); then
-	echo "$0: libFuzzer was interrupted, with no artifact; see $log" >&2
-	exit 5
+# libFuzzer exits 72 when SIGINT or SIGTERM interrupts it; a stop that came
+# before libFuzzer installed its handlers ends it with 128 plus the signal.
+if ((rc == 72)) || $stopped; then
+	stopped_exit "while libFuzzer ran; see $log"
 fi
 setup_failed "libFuzzer exited $rc without an artifact; see $log"
