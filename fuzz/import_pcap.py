@@ -15,7 +15,8 @@ one-record seed (fuzz_record.h) into the directory of every harness that
 receives its subtype: ADP to adp and acmp_adp, ACMP to acmp and MAAP to maap.
 A record that runs past the end of its file is reported, naming the file and
 the octet offset, and skipped. A frame longer than a record's 255 octets is
-cut, and the cut is reported with the frame's length. The PDU bodies keep
+cut, and the cut is reported once, with the file and the frame's length;
+repeats are found after the cut. The PDU bodies keep
 their entity and stream identifiers, so keep imported seeds out of the
 repository. Exits 1, naming the file, for a file that is not a classic
 Ethernet pcap file.
@@ -95,12 +96,10 @@ def neutral_addresses(frame):
     return destination + PEER_MAC + frame[12:]
 
 
-def write_seed(out, harness, frame):
+def write_seed(out, harness, payload):
+    """The one-record seed of a frame already cut to a record's RECORD_MAX octets."""
     directory = out / harness
     directory.mkdir(parents=True, exist_ok=True)
-    if len(frame) > RECORD_MAX:
-        print(f"a {len(frame)}-octet frame is cut to the {RECORD_MAX} octets of one record", file=sys.stderr)
-    payload = frame[:RECORD_MAX]
     name = "capture-" + hashlib.sha1(payload).hexdigest()[:12]
     (directory / name).write_bytes(bytes([RECORD_RX, len(payload)]) + payload)
 
@@ -108,7 +107,8 @@ def write_seed(out, harness, frame):
 def import_captures(out, captures):
     """Write the seeds of every capture; return how many frames were written.
 
-    A repeated frame is skipped, so the count is that of distinct frames.
+    A frame is cut to one record before repeats are found, so a repeated
+    record is skipped and the count is that of distinct seeds.
     """
     seen = set()
     written = 0
@@ -117,10 +117,14 @@ def import_captures(out, captures):
             frame = untagged(raw)
             if frame is None or struct.unpack(">H", frame[12:14])[0] != ETHERTYPE_AVTP:
                 continue
-            frame = neutral_addresses(frame)
+            whole = neutral_addresses(frame)
+            frame = whole[:RECORD_MAX]
             if frame[14] not in HARNESSES or frame in seen:
                 continue
             seen.add(frame)
+            if len(whole) > RECORD_MAX:
+                print(f"{capture}: a {len(whole)}-octet frame is cut to the {RECORD_MAX} octets of one record",
+                      file=sys.stderr)
             for harness in HARNESSES[frame[14]]:
                 write_seed(out, harness, frame)
             written += 1
@@ -216,10 +220,16 @@ def check_addresses(work):
 
 
 def check_long_frame(work):
-    """A frame longer than one record is cut to the record's 255 octets, and the cut reported."""
-    result = run_case(work, "long", synthetic_capture([synthetic_frame(0xFE, body_octets=250)]))
-    check(result[:2] == (1, expected_seeds(0xFE, body_octets=250)), "a long frame is cut to one record")
-    check("265-octet frame is cut" in result[2], "the cut is reported with the frame's length")
+    """A frame longer than one record is cut to 255 octets and reported once; one of 255 is not cut."""
+    long_frame = synthetic_frame(0xFE, body_octets=250)
+    # The same first 255 octets with another tail: a repeat once both are cut.
+    same_record = long_frame[:-1] + bytes([long_frame[-1] ^ 0xFF])
+    result = run_case(work, "long", synthetic_capture([long_frame, same_record]))
+    check(result[:2] == (1, expected_seeds(0xFE, body_octets=250)), "long frames are cut to one record")
+    check(result[2].count("long.pcap: a 265-octet frame is cut") == 1 and result[2].count("\n") == 1,
+          "the cut is reported once, with the file and the frame's length")
+    exact = run_case(work, "exact", synthetic_capture([synthetic_frame(0xFE, body_octets=240)]))
+    check(exact == (1, expected_seeds(0xFE, body_octets=240), ""), "a 255-octet frame is neither cut nor reported")
 
 
 def check_refusals(work):
