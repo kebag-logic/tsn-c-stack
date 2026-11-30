@@ -12,12 +12,12 @@
 //
 // Beyond the sanitizers, the fake ports check every call the core makes: each
 // names the instance's one interface; every sent frame is one 60-octet MAAPDU
-// of maap_version 1 (B.2.3) from the instance's MAC; a PROBE or ANNOUNCE goes to the MAAP multicast
-// address and requests a range in the pool (B.4, Tables B.9 and B.10); a
-// DEFEND goes to a prober that was heard and names as conflicting only
-// addresses this instance holds; each timer delay lies in the probe window
-// while probes remain and in the announce window after (B.3.4, Table B.8);
-// and every published range lies in the pool.
+// of maap_version 1 (B.2.3) from the instance's MAC; a PROBE or ANNOUNCE goes
+// to the MAAP multicast address and requests a range in the pool (B.4, Tables
+// B.9 and B.10); a DEFEND goes to a prober that was heard and names as
+// conflicting only addresses this instance holds; each timer delay lies in the
+// probe window while probes remain and in the announce window after (B.3.4,
+// Table B.8); and every published range lies in the pool.
 //
 // Build, run and reproduce: docs/FUZZING.md.
 

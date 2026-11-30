@@ -28,7 +28,7 @@ Files under `fuzz/` are outside them, so each starts with a prose header that st
 ## Build
 
 Install [Clang](https://clang.llvm.org/) with its libFuzzer runtime and [CMake](https://cmake.org/).
-The job script needs Bash, GNU coreutils and findutils, and `flock` from util-linux; the capture importer needs Python 3.
+The job script needs Bash, GNU coreutils and GNU diffutils, and `flock` from util-linux; the capture importer needs Python 3.
 Set `FUZZ_WORK` to a scratch directory outside the checkout, then run from the repository root:
 
 ```sh
@@ -60,10 +60,10 @@ python3 fuzz/import_pcap.py --self-test
 [run_job.sh](../fuzz/run_job.sh) runs one restartable job: one libFuzzer process on one harness, for a given seed and time.
 Under a lock, each job rebuilds what changed and writes the generated seeds once for each build of `make_seeds`.
 It then adds every seed of `$FUZZ_WORK/seeds/HARNESS` that the shared corpus `$FUZZ_WORK/corpus/HARNESS` lacks or holds with other content.
-So a seed that `make_seeds` regenerated with new content replaces the corpus copy of the same name.
-So generated and imported seeds reach the corpus in either order, and concurrent jobs are safe.
+So a seed that `make_seeds` regenerated with new content replaces the corpus copy of the same name, and generated and imported seeds reach the corpus in either order. The lock makes concurrent jobs safe.
+A seed that a later `make_seeds` no longer writes stays in `$FUZZ_WORK/seeds` and in the corpus; start a new `FUZZ_WORK` to drop it.
 A stopped job loses only its own time. Each run appends to `$FUZZ_WORK/logs/HARNESS-SEED.log`, so a restart keeps the earlier log.
-Each run names its artifacts `SEED-START-PID-KIND-HASH`, its own run name first, and classifies its exit by those alone.
+Each run names its artifacts `SEED-START-PID-KIND-HASH`: its seed, its start time in Unix seconds and the job script's process ID, then libFuzzer's kind and hash. It classifies its exit by those alone.
 A finding of another job on the same harness does not change it.
 
 ```sh
@@ -80,7 +80,7 @@ Replace `{seed}` with any positive integer; use a different seed for each concur
 | 2 | A usage error, including a `FUZZ_WORK` inside the checkout, through any symlinked path. | Fix the command. |
 | 3 | A setup failure: the build or seeding failed, or libFuzzer stopped without writing an input. | Read the job's standard error and log. |
 | 4 | Only a timeout, with a `timeout-` input. | Triage it as below. |
-| 5 | libFuzzer was stopped by a signal, such as a queue's SIGTERM, without writing an input. | Restart the job if its time is still wanted. |
+| 5 | A SIGTERM or SIGINT stopped the job without an input: sent to the job script, its process group or libFuzzer, as a queue's stop, `timeout` or Ctrl-C sends it. The script forwards it to libFuzzer, so no libFuzzer outlives the job. | Restart the job if its time is still wanted. Under `timeout`, the command's status is `timeout`'s own 124. |
 
 A `slow-unit-` input is information, not a finding, and does not change the exit status.
 
