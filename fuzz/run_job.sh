@@ -30,6 +30,11 @@
 set -euo pipefail
 shopt -s nullglob
 
+# Only the classification at the end may exit with 1, the status of a finding.
+# set -e ends the script with the status of the command that failed, which is
+# 1 for most commands, so any other exit with 1 becomes 3, a setup failure.
+trap '(($? != 1)) || exit 3' EXIT
+
 usage() {
 	echo "usage: FUZZ_WORK=DIR $0 adp|acmp|acmp_adp|maap SEED [SECONDS]" >&2
 	exit 2
@@ -154,7 +159,8 @@ wait_for_child
 ((rc == 0)) && exit 0
 findings=("$artifacts/$run-"crash-* "$artifacts/$run-"leak-* "$artifacts/$run-"oom-*)
 timeouts=("$artifacts/$run-"timeout-*)
-((${#findings[@]} == 0)) || exit 1
+# A finding is the one exit with 1, so lift the guard set at the top.
+((${#findings[@]} == 0)) || { trap - EXIT; exit 1; }
 ((${#timeouts[@]} == 0)) || exit 4
 # libFuzzer exits 72 when SIGINT or SIGTERM interrupts it; a stop that came
 # before libFuzzer installed its handlers ends it with 128 plus the signal.

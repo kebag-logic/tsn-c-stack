@@ -103,6 +103,7 @@ This is the whole contract for stopping a job:
   A SIGKILL that reaches the build's own processes, or a host failure, can leave an unfinished program in the build directory.
   Later jobs then exit 3.
   Delete `FUZZ_WORK/build`, and the next job rebuilds it.
+  Without a writable standard error, a usage error or a stop exits 3.
 - C7, timeout: under [timeout](https://www.gnu.org/software/coreutils/manual/html_node/timeout-invocation.html), the command exits with timeout's own status 124.
   The job log records a stop while libFuzzer runs; a stop during setup is reported on standard error only.
 - C8, one `FUZZ_WORK` per checkout: this is an instruction, and the script does not check it.
