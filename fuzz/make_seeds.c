@@ -29,7 +29,9 @@
 #include "pdu_layout.h"
 #include "wire.h"
 
-#define SEED_PATH_MAX 512u
+// Linux's PATH_MAX, spelled here because ISO C does not declare it; a
+// longer seed path is refused (seed_path).
+#define SEED_PATH_MAX 4096u
 
 struct seed {
 	FILE *file;
@@ -44,10 +46,22 @@ static void fail_path(const char *what, const char *path)
 	exit(1);
 }
 
+// OUTPUT_DIR/DIR, or OUTPUT_DIR/DIR/NAME when name is not NULL. A path that
+// does not fit is refused, not cut: cut paths would merge seeds silently.
+static void seed_path(char path[SEED_PATH_MAX], const char *dir, const char *name)
+{
+	int n = name != NULL ? snprintf(path, SEED_PATH_MAX, "%s/%s/%s", output_dir, dir, name)
+			     : snprintf(path, SEED_PATH_MAX, "%s/%s", output_dir, dir);
+	if (n < 0 || (size_t)n >= SEED_PATH_MAX) {
+		fprintf(stderr, "make_seeds: path too long: %s/%s/%s\n", output_dir, dir, name != NULL ? name : "");
+		exit(1);
+	}
+}
+
 static void make_dir(const char *harness)
 {
 	char path[SEED_PATH_MAX];
-	snprintf(path, sizeof path, "%s/%s", output_dir, harness);
+	seed_path(path, harness, NULL);
 	if (mkdir(path, 0777) != 0 && errno != EEXIST) {
 		fail_path("create", path);
 	}
@@ -55,7 +69,7 @@ static void make_dir(const char *harness)
 
 static void seed_open(struct seed *s, const char *harness, const char *name)
 {
-	snprintf(s->path, sizeof s->path, "%s/%s/%s", output_dir, harness, name);
+	seed_path(s->path, harness, name);
 	s->file = fopen(s->path, "wb");
 	if (s->file == NULL) {
 		fail_path("open", s->path);
