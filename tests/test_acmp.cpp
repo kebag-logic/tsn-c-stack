@@ -3683,3 +3683,47 @@ TEST(Wire, W1PutBeWritesTheLowBytesMostSignificantFirst) {
         }
     }
 }
+
+// Milan v1.2 5.5.3.5.3; Milan v1.2 5.5.3.5.5
+
+// REQ: ACMP-14, ACMP-03, ACMP-07
+TEST_F(AcmpCore, A1A3TheBindingIsSavedBeforeItsResponse) {
+    for (bool room : {true, false}) {
+        SetUp();
+        fk.room = room;
+        bind(0);
+        EXPECT_TRUE(fk.count(Call::PERSIST) == 1u && fk.position(Call::PERSIST) >= 0 &&
+                    fk.position(Call::PERSIST) < fk.position(Call::SEND, 0))
+            << "A1 a new binding is saved before its BIND_RX_RESPONSE is offered, room " << room;
+        EXPECT_TRUE(!fk.pubs.empty() && static_cast<int>(fk.pubs[0].before) <= fk.position(Call::PERSIST))
+            << "A1 the binding is published before it is saved, room " << room;
+        fk.room = true;
+        acmp_poll(&a);
+        for (acmp_sink_state st : kStates) {
+            if (st == ACMP_UNBOUND) {
+                continue;
+            }
+            SetUp();
+            to_state(0, st);
+            fk.clear();
+            fk.room = room;
+            rx(command(spec::MSG_BIND_RX_COMMAND, 0, kTkA, 1, kCtl2, spec::FLAG_STREAMING_WAIT, 0x4500));
+            EXPECT_TRUE(fk.count(Call::PERSIST) == 1u && fk.position(Call::PERSIST) < fk.position(Call::SEND, 0))
+                << "A5 an updated binding is saved before its response is offered, state " << st << ", room " << room;
+            SetUp();
+            to_state(0, st);
+            fk.clear();
+            fk.room = room;
+            rx(command(spec::MSG_UNBIND_RX_COMMAND, 0, kTkA, 1, kCtl1, 0, 0x4200));
+            EXPECT_TRUE(fk.count(Call::PERSIST) == 1u && fk.position(Call::PERSIST) < fk.position(Call::SEND, 0))
+                << "A3 a cleared binding is saved before its UNBIND_RX_RESPONSE is offered, state " << st << ", room "
+                << room;
+        }
+    }
+    SetUp();
+    bind(0);
+    fk.clear();
+    bind(0);
+    EXPECT_TRUE(fk.count(Call::PERSIST) == 0u && fk.count(Call::SEND) == 1u)
+        << "A5 a bind that changes nothing saves nothing before its response";
+}

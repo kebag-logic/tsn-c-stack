@@ -14,6 +14,10 @@ BEGIN = '<!-- requirements-port:start -->'
 END = '<!-- requirements-port:end -->'
 LOCAL_ORIGINS = {'ENTITY-01': ('tsn-c-stack issue 2', 'https://github.com/kebag-logic/tsn-c-stack/issues/2')}
 ADDITIONAL_ORIGINS = {
+    'ACMP-14': {
+        'text': 'ti-sitara-am65x-bsp issue 63',
+        'url': 'https://github.com/kebag-logic/ti-sitara-am65x-bsp/issues/63',
+    },
     'ACMP-13': {
         'text': 'tsn-c-stack issue 32',
         'url': 'https://github.com/kebag-logic/tsn-c-stack/issues/32',

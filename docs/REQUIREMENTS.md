@@ -35,6 +35,21 @@ Build, memory and testing policies are local decisions. They have source links r
 | MAAP-03 | Resolve full-width range conflicts and priority. Defend the exact intersection. | [IEEE 1722-2016 B.3, Table B.7](https://standards.ieee.org/ieee/1722/5979/); [Milan v1.2 4.3.5.1](https://avnu.org/resource/milan-specification/) |
 | MAAP-04 | Withdraw on loss and publish allocation only after accepted ANNOUNCE. Bound pending work. | [IEEE 1722-2016 B.3, Table B.7](https://standards.ieee.org/ieee/1722/5979/); [Local transport contract](PORTING.md) |
 
+## ACMP binding saved before its response
+
+ACMP-14 originates from [ti-sitara-am65x-bsp issue 63](https://github.com/kebag-logic/ti-sitara-am65x-bsp/issues/63).
+A BIND_RX or UNBIND_RX that changes a sink's saved binding asks the port to persist it before its response is offered.
+Before each new frame, after the publication, the core persists each marked sink whose saved record moved.
+Completion still persists what an entry that sends no frame changed. The binding counts as saved once
+`env->persist` returns: the port either writes the record durably before returning, or holds the response frame until
+its store reports the write.
+The [port contract](PORTING.md#acmp-callbacks-and-public-fields) gives the order of the calls.
+Both Linux and bare-metal RV32 are required.
+
+| ID | Required behavior | Clause |
+|---|---|---|
+| ACMP-14 | Before each new frame, after publication, persist each marked sink whose saved binding record moved, so a BIND_RX's or UNBIND_RX's changed binding is persisted before its response is offered; at entry completion persist what remains. | [Milan v1.2 5.5.3.5.3 and 5.5.3.5.5](https://avnu.org/resource/milan-specification/); [Local persistence contract](PORTING.md#acmp-callbacks-and-public-fields) |
+
 ## ACMP changed-sink walk
 
 ACMP-13 originates from [issue #32](https://github.com/kebag-logic/tsn-c-stack/issues/32).
