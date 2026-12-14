@@ -192,7 +192,9 @@ It takes the least significant 32 bits of the sum of `mac` and the sample, modul
 | `ADP_DRAW_NONE` | No delay draw recorded yet. |
 
 The delay rules trace to [Milan v1.2 5.6.3.5.2 and Table 5.50](https://avnu.org/resource/milan-specification/).
-`adp_set_enable` starts or shuts down the machine. `adp_set_current_configuration` changes the next ADPDU's configuration index.
+`adp_set_enable` starts or shuts down the machine. With the link up it draws the startup delay ([Milan v1.2 5.6.3.5.2](https://avnu.org/resource/milan-specification/)).
+`adp_enable_after_link_up` starts a disabled machine whose start follows a link-up, for a port that holds ADP back until its source addresses are reacquired after a link loss. With the link up it draws the LINK_UP delay, 0 to 4 s ([Milan v1.2 5.6.3.5.3](https://avnu.org/resource/milan-specification/)); with the link down it enters DOWN, and an enabled machine is left as it is.
+`adp_set_current_configuration` changes the next ADPDU's configuration index.
 `adp_rx`, `adp_timer_expired`, `adp_link_change` and `adp_gm_change` deliver the respective input events.
 `adp_build` writes the current ADPDU into a caller buffer of at least `ADP_FRAME_BYTES` bytes.
 It uses the supplied message type and available index, with the grandmaster pair sampled during the call.

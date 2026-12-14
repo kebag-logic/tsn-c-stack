@@ -1174,6 +1174,38 @@ TEST_P(AdpInputControl, ValidDiscovery) {
     }
 }
 
+// Milan v1.2 5.6.3.5.1; Milan v1.2 5.6.3.5.2; Milan v1.2 5.6.3.5.3
+// REQ: ADP-02, MFRECOVERY-01
+TEST(AdpCore, A33EnableAfterLinkUpDrawsTheLinkUpDelay) {
+    struct adp a;
+    fresh(&a, true);
+    uint32_t max_link_up = 0;
+    bool in_range = true;
+    for (unsigned k = 0; k < 400u; ++k) {
+        adp_enable_after_link_up(&a);
+        in_range = in_range && a.enabled && a.state == ADP_STATE_DELAY && a.last_draw == ADP_DRAW_DELAY &&
+                   a.last_draw_ms <= ADP_DELAY_MAX_MS && fk.last_delay == a.last_draw_ms;
+        max_link_up = a.last_draw_ms > max_link_up ? a.last_draw_ms : max_link_up;
+        adp_set_enable(&a, false);
+    }
+    EXPECT_TRUE(in_range) << "A33 the enable after a link-up enters DELAY with a 0..4 s draw";
+    EXPECT_TRUE(max_link_up > 3600u) << "A33 the enable after a link-up draws the LINK_UP delay, past 2 s";
+    adp_set_enable(&a, true);
+    EXPECT_TRUE(a.last_draw == ADP_DRAW_STARTUP && a.last_draw_ms <= ADP_DELAY_STARTUP_MAX_MS)
+        << "A33 an ordinary enable with the link up still draws the startup delay";
+    const unsigned starts = fk.starts;
+    adp_enable_after_link_up(&a);
+    EXPECT_TRUE(fk.starts == starts && a.last_draw == ADP_DRAW_STARTUP)
+        << "A33 the enable after a link-up of an enabled machine changes nothing";
+    fresh(&a, false);
+    adp_enable_after_link_up(&a);
+    EXPECT_TRUE(a.enabled && a.state == ADP_STATE_DOWN && fk.starts == 0u)
+        << "A33 with the link down it enters DOWN and starts no timer";
+    adp_link_change(&a, true);
+    EXPECT_TRUE(a.state == ADP_STATE_DELAY && a.last_draw == ADP_DRAW_DELAY)
+        << "A33 and the LINK_UP that follows draws its delay";
+}
+
 INSTANTIATE_TEST_SUITE_P(AllStates, AdpInputControl, ::testing::Values(0u, 1u, 2u, 3u, 4u));
 
 }

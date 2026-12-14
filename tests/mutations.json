@@ -6831,8 +6831,8 @@
   {
     "name": "adp-startup-not-reseeded",
     "path": "src/adp.c",
-    "old": "leave_down(a, ADP_DRAW_STARTUP);",
-    "new": "enter_delay(a, ADP_DRAW_STARTUP);",
+    "old": "\t\tleave_down(a, draw);",
+    "new": "\t\tenter_delay(a, draw);",
     "kills": [
       {
         "test": "AdpCore.A28EachLeaveOfDownTakesAFreshSample",
@@ -7157,6 +7157,60 @@
     ],
     "original_tests": [
       "AdpCore.A31TheLinkUpsSampleSetsItsDraw"
+    ]
+  },
+  {
+    "name": "adp-enable-after-link-up-startup-draw",
+    "path": "src/adp.c",
+    "old": "\tset_enable(a, true, ADP_DRAW_DELAY);",
+    "new": "\tset_enable(a, true, ADP_DRAW_STARTUP);",
+    "kills": [
+      {
+        "test": "AdpCore.A33EnableAfterLinkUpDrawsTheLinkUpDelay",
+        "needle": "A33 the enable after a link-up enters DELAY with a 0..4 s draw"
+      }
+    ],
+    "original_tests": [
+      "AdpCore.A33EnableAfterLinkUpDrawsTheLinkUpDelay"
+    ]
+  },
+  {
+    "name": "adp-enable-after-link-up-disables",
+    "path": "src/adp.c",
+    "old": "\tset_enable(a, true, ADP_DRAW_DELAY);",
+    "new": "\tset_enable(a, false, ADP_DRAW_DELAY);",
+    "kills": [
+      {
+        "test": "AdpCore.A33EnableAfterLinkUpDrawsTheLinkUpDelay",
+        "needle": "A33 the enable after a link-up enters DELAY with a 0..4 s draw"
+      },
+      {
+        "test": "AdpCore.A33EnableAfterLinkUpDrawsTheLinkUpDelay",
+        "needle": "A33 with the link down it enters DOWN and starts no timer"
+      }
+    ],
+    "original_tests": [
+      "AdpCore.A33EnableAfterLinkUpDrawsTheLinkUpDelay"
+    ]
+  },
+  {
+    "name": "adp-set-enable-link-up-draw",
+    "path": "src/adp.c",
+    "old": "\tset_enable(a, enable, ADP_DRAW_STARTUP);",
+    "new": "\tset_enable(a, enable, ADP_DRAW_DELAY);",
+    "kills": [
+      {
+        "test": "AdpCore.A9DrawKinds",
+        "needle": "A9 every startup draw is 0..2 s and every other draw 0..4 s"
+      },
+      {
+        "test": "AdpCore.A33EnableAfterLinkUpDrawsTheLinkUpDelay",
+        "needle": "A33 an ordinary enable with the link up still draws the startup delay"
+      }
+    ],
+    "original_tests": [
+      "AdpCore.A9DrawKinds",
+      "AdpCore.A33EnableAfterLinkUpDrawsTheLinkUpDelay"
     ]
   },
   {
