@@ -193,17 +193,22 @@ In the `AcmpOwed` fixture, `pass()` is one pass of the port the [ACMP owed bound
 | [EntityYaml.MaapRoundTrip](../tests/test_entity.cpp#L30) | entity-dropped-field | ENTITY-01, MAAP-02 |
 | [ExamplePort.DefersExpiryAndRetainsBlockedOutput](../tests/test_port.cpp#L8) | departing-keeps-index | PORT-01 |
 | [MaapCell.TableB7](../tests/test_maap.cpp#L139) | maap-table-b7-0; maap-table-b7-1; maap-table-b7-2; maap-table-b7-3; maap-table-b7-4; maap-table-b7-5; maap-table-b7-6; maap-table-b7-7; maap-table-b7-8; maap-table-b7-9; maap-table-b7-10; maap-table-b7-11; maap-table-b7-12; maap-table-b7-13; maap-table-b7-14; maap-table-b7-15; maap-table-b7-16; maap-table-b7-17; maap-generic-initial-handles-conflict; maap-generic-probe-state-defends; maap-generic-probe-defend-uses-priority | MAAP-03, MFMAAP-01 |
+| [MaapCore.BeginAfterLossForgetsHeldRange](../tests/test_maap.cpp#L450) | maap-held-range-kept-after-begin | MAAP-02, MFRECOVERY-01 |
 | [MaapCore.BeginBeforePortOperationalRetainsRange](../tests/test_maap.cpp#L318) | maap-begin-down-forgets-range | MAAP-02 |
+| [MaapCore.ConflictDuringReprobeDraws](../tests/test_maap.cpp#L423) | maap-held-range-dropped-at-loss; maap-held-range-kept-after-conflict | MAAP-03, MFRECOVERY-01 |
 | [MaapCore.ConstantsStrictTimersAndSeed](../tests/test_maap.cpp#L117) | maap-constant-probe_base; maap-constant-probe_variation; maap-constant-announce_base; maap-constant-announce_variation; maap-seed-clock-ignored; maap-zero-seed-sticks | MAAP-02 |
 | [MaapCore.DefendEchoAndIntersection](../tests/test_maap.cpp#L219) | maap-defend-multicast; maap-defend-echo-own-range; maap-intersection-too-long | MAAP-03, MFMAAP-01 |
 | [MaapCore.DisjointAdjacentZeroAndDefendRange](../tests/test_maap.cpp#L232) | maap-adjacent-overlaps; maap-zero-count-conflicts; maap-defend-checks-request | MAAP-03 |
 | [MaapCore.InitAndPreferredRangeBounds](../tests/test_maap.cpp#L271) | maap-range-end-off-by-one | MAAP-02 |
 | [MaapCore.InitialAndThreeRetransmissions](../tests/test_maap.cpp#L94) | maap-initial-send-absent; maap-retransmit-count; maap-probe-count-not-decremented; maap-wire-version; maap-wire-length; maap-wire-source; maap-wire-padding; maap-allocation-seam-disconnected | MAAP-02, MFMAAP-01 |
 | [MaapCore.LinkBounceDrawsAfterSuppliedRange](../tests/test_maap.cpp#L338) | r2-saved-range-never-consumed | MAAP-02, MFRECOVERY-01 |
+| [MaapCore.LinkBounceReprobesHeldRange](../tests/test_maap.cpp#L403) | maap-held-range-dropped-at-loss; maap-held-range-dropped-by-loss-during-probe | MAAP-02, MFRECOVERY-01 |
 | [MaapCore.MalformedAndVersionCompatibility](../tests/test_maap.cpp#L244) | maap-malformed-ethertype; maap-malformed-subtype; maap-malformed-version; maap-malformed-reserved-zero; maap-malformed-reserved-high; maap-malformed-cdl-short; maap-malformed-cdl-truncated; maap-malformed-cdl-current; maap-malformed-source-zero; maap-malformed-source-group; maap-malformed-destination; maap-malformed-own-probe; maap-valid-minimum-refused; maap-future-version-refused | MAAP-01 |
+| [MaapCore.PortOperationalInDefendDraws](../tests/test_maap.cpp#L470) | maap-held-range-supplied-while-active | MAAP-02 |
 | [MaapCore.PriorityAfterTiedOctets](../tests/test_maap.cpp#L179) | maap-reverse-five-octets; maap-compare-mac-lsb-only | MAAP-03 |
 | [MaapCore.QueueBoundAndWithdrawal](../tests/test_maap.cpp#L380) | maap-overflow-uncounted; maap-poll-unbounded; maap-release-leaves-output | MAAP-04 |
 | [MaapCore.ReentrantPortsAreCountedAndIgnored](../tests/test_maap.cpp#L394) | maap-reentry-not-counted | PORT-01 |
+| [MaapCore.ReleaseForgetsHeldRange](../tests/test_maap.cpp#L439) | maap-held-range-kept-after-begin | MAAP-04 |
 | [MaapCore.ReleaseLossAndRetry](../tests/test_maap.cpp#L294) | maap-down-start-keeps-owner; maap-port-up-keeps-claim; maap-release-keeps-enable | MAAP-04, MFMAAP-01, MFRECOVERY-01 |
 | [MaapCore.RestartDrawsNewRange](../tests/test_maap.cpp#L196) | maap-restart-reuses-range | MAAP-02 |
 | [MaapCore.ReverseOctetPriority](../tests/test_maap.cpp#L170) | maap-numeric-mac-priority; maap-generic-equal-mac-wins | MAAP-03 |

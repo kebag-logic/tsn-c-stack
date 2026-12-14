@@ -47,6 +47,8 @@ struct maap {
 	uint64_t mac;
 	uint64_t base;
 	uint64_t preferred;
+	// IEEE 1722-2016 Table B.7
+	uint64_t held;
 	uint16_t count;
 	uint8_t interface;
 	enum maap_state state;

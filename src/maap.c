@@ -116,6 +116,7 @@ static void reserve(struct maap *m, uint64_t preferred)
 
 static void restart(struct maap *m)
 {
+	m->held = 0;
 	stop_timer(m);
 	m->queued = 0;
 	m->state = MAAP_INITIAL;
@@ -187,6 +188,7 @@ bool maap_begin(struct maap *m, uint64_t preferred)
 	bool accepted = preferred == 0u || pool_range(preferred, m->count);
 	if (accepted && m->state == MAAP_INITIAL) {
 		m->preferred = preferred;
+		m->held = 0;
 		m->enabled = true;
 		m->rng = (uint32_t)m->mac + m->ports->clock(m->ports->ctx);
 		if (m->rng == 0u) {
@@ -231,13 +233,17 @@ void maap_port_operational(struct maap *m, bool up)
 	m->operational = up;
 	if (m->enabled) {
 		if (up) {
-			if (m->preferred != 0u) {
-				reserve(m, m->preferred);
+			uint64_t supplied = m->preferred != 0u ? m->preferred : m->held;
+			if (m->state == MAAP_INITIAL && supplied != 0u) {
+				reserve(m, supplied); // IEEE 1722-2016 Table B.7
 			} else {
 				restart(m); // IEEE 1722-2016 Table B.7
 			}
 			(void)pump(m);
 		} else {
+			if (m->valid) {
+				m->held = m->base;
+			}
 			withdraw(m);
 		}
 	}
