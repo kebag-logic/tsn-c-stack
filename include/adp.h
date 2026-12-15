@@ -192,6 +192,8 @@ void adp_init(struct adp *a, const struct adp_entity *entity, const struct adp_p
 
 // Milan v1.2 5.6.3.5.1; Milan v1.2 5.6.3.5.2
 void adp_set_enable(struct adp *a, bool enable);
+// Milan v1.2 5.6.3.5.3
+void adp_enable_after_link_up(struct adp *a);
 
 // IEEE 1722.1-2021 6.2.2.18
 void adp_set_current_configuration(struct adp *a, uint16_t index);

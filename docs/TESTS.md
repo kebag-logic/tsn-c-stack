@@ -172,9 +172,10 @@ In the `AcmpOwed` fixture, `pass()` is one pass of the port the [ACMP owed bound
 | [AdpCore.A30EachQualifiedRiseTakesOneSample](../tests/test_adp.cpp#L888) | adp-later-rise-not-sampled; adp-duplicate-up-sampled; adp-disabled-up-sampled | ADP-02, PORT-01, MFDISC-01 |
 | [AdpCore.A31TheLinkUpsSampleSetsItsDraw](../tests/test_adp.cpp#L890) | adp-later-sample-ignored | ADP-02, PORT-01, MFDISC-01 |
 | [AdpCore.A32ADiscoverDrawTakesNoSample](../tests/test_adp.cpp#L892) | adp-discover-draw-sampled | ADP-02, PORT-01 |
+| [AdpCore.A33EnableAfterLinkUpDrawsTheLinkUpDelay](../tests/test_adp.cpp#L1179) | adp-enable-after-link-up-startup-draw; adp-enable-after-link-up-disables; adp-set-enable-link-up-draw | ADP-02, MFRECOVERY-01 |
 | [AdpCore.A3toA5DiscoverAndDiscard](../tests/test_adp.cpp#L828) | own-discover-discarded; down-answers-discover; foreign-discover-answered | ADP-01, ADP-02, MFDISC-02 |
 | [AdpCore.A6toA8DeferredSends](../tests/test_adp.cpp#L832) | departing-keeps-index; delay-ignores-link-down; shutdown-in-down-departs | ADP-03, ADP-02 |
-| [AdpCore.A9DrawKinds](../tests/test_adp.cpp#L836) | draw-kinds-merged | ADP-02, PORT-01, MFDISC-01 |
+| [AdpCore.A9DrawKinds](../tests/test_adp.cpp#L836) | draw-kinds-merged; adp-set-enable-link-up-draw | ADP-02, PORT-01, MFDISC-01 |
 | [AdpCore.AdvertisementFieldsMatchCaller](../tests/test_adp.cpp#L933) | adp-config-entity-id; adp-config-model-id; adp-config-entity-capabilities; adp-config-talker-count; adp-config-talker-capabilities; adp-config-listener-count; adp-config-listener-capabilities; adp-config-grandmaster; adp-config-domain; adp-config-identify-index; adp-config-interface-index | ADP-01, MFDISC-04 |
 | [AdpCore.EntityFieldsUseIndependentCounts](../tests/test_adp.cpp#L917) | frame-sources-from-sinks | ADP-01, ADP-02, MFDISC-04 |
 | [AdpCore.LinkLevelsAndDisabledInputs](../tests/test_adp.cpp#L895) | link-down-departs | ADP-02, PORT-01, MFDISC-03, MFRECOVERY-01 |

@@ -235,7 +235,7 @@ static void shutdown(struct adp *a)
 	}
 }
 
-void adp_set_enable(struct adp *a, bool enable)
+static void set_enable(struct adp *a, bool enable, enum adp_draw draw)
 {
 	if (reject_reentry()) {
 		return;
@@ -253,10 +253,22 @@ void adp_set_enable(struct adp *a, bool enable)
 	a->link_up = a->ports->link_up(a->ports->ctx, a->interface);
 	port_active = false;
 	if (a->link_up) {
-		leave_down(a, ADP_DRAW_STARTUP);                        // Milan v1.2 5.6.3.5.2
+		leave_down(a, draw);                                    // Milan v1.2 5.6.3.5.2 and 5.6.3.5.3
 	} else {
 		a->state = ADP_STATE_DOWN;                              // Milan v1.2 5.6.3.5.1
 	}
+}
+
+// Milan v1.2 5.6.3.5.2
+void adp_set_enable(struct adp *a, bool enable)
+{
+	set_enable(a, enable, ADP_DRAW_STARTUP);
+}
+
+// Milan v1.2 5.6.3.5.3
+void adp_enable_after_link_up(struct adp *a)
+{
+	set_enable(a, true, ADP_DRAW_DELAY);
 }
 
 void adp_link_change(struct adp *a, bool up)
