@@ -247,6 +247,11 @@ The core calls `ports->publish` before each new frame is offered to `ports->send
 or placed in the owed queue. It also publishes first in `finish`, before timers,
 admission, persistence and change notification. A queued frame was already preceded
 by publication when queued; `acmp_poll` retains the existing ordered retry path.
+After that publication, and before the frame is offered or queued, the core calls `env->persist` for each
+marked sink whose saved record moved ([ACMP-14](REQUIREMENTS.md#acmp-binding-saved-before-its-response)),
+so a BIND_RX's or UNBIND_RX's changed binding is persisted before its response
+([Milan v1.2 5.5.3.5.3 and 5.5.3.5.5](https://avnu.org/resource/milan-specification/)).
+Completion persists what an entry that sends no frame changed.
 BIND_RX promises bound and started state through STREAMING_WAIT, UNBIND_RX promises
 withdrawal, and GET_RX_STATE reports the published stream. `acmp_set_started`
 returns only after publication, so its caller must send a START_STREAMING or
@@ -268,7 +273,7 @@ opening: the zero triple is the initial cache value and is not sent redundantly.
 | `env->locked` | Return true when locked and write the locking controller's entity ID. |
 | `env->source` | Fill the requested STREAM_OUTPUT's current `acmp_source_state`. |
 | `env->srp` | A non-NULL `stream` starts SRP reservation and listening for that stream's packets. NULL stops listening and clears the stream parameters. |
-| `env->persist` | A saved binding field changed. Mark that sink's record for the store's write policy. |
+| `env->persist` | A saved binding field changed. Mark that sink's record for the store's write policy. The binding counts as saved once `env->persist` returns: the port either writes the record durably before returning, or holds the response frame until its store reports the write. |
 | `env->changed` | The sink's observable view changed. Command responses must be accepted before their change notification. |
 
 The SRP start and stop obligations trace to [Milan v1.2 5.5.3.5.18 step 4 and 5.5.3.5.36 step 1](https://avnu.org/resource/milan-specification/).
@@ -350,7 +355,7 @@ An accepted `acmp_poll` marks each sink its frame releases and the sink of a pro
 `acmp_restore_binding` marks its sink and `acmp_restore_rollback` every sink, for the next `acmp_open`.
 A GET_RX_STATE, a refused command and a talker command mark nothing.
 Completion then publishes, admits, persists and reports only the marked sinks, and re-arms only the interfaces of marked sinks and an expired one.
-The publication before each new frame reads the same marks. A sink no entry marked has no change to make, so the calls are those of a walk over every sink.
+The publication and persistence before each new frame read the same marks. A sink no entry marked has no change to make, so the calls are those of a walk over every sink.
 
 ### ACMP counters
 

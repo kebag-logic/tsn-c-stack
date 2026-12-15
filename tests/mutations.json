@@ -870,8 +870,8 @@
   {
     "name": "acmp-nothing-persisted",
     "path": "src/acmp.c",
-    "old": "\t\t\trecord_of(s, s->saved);\n\t\t\tp_persist(a, k);",
-    "new": "\t\t\trecord_of(s, s->saved);\n\t\t\t(void)p_persist;",
+    "old": "\t\trecord_of(s, s->saved);\n\t\tp_persist(a, k);",
+    "new": "\t\trecord_of(s, s->saved);\n\t\t(void)p_persist;",
     "kills": [
       {
         "test": "AcmpCore.A1BindFromUnboundRespondsThenProbes",
@@ -886,8 +886,8 @@
   {
     "name": "acmp-unbind-not-persisted",
     "path": "src/acmp.c",
-    "old": "\t\tif (record_moved(s)) {",
-    "new": "\t\tif (record_moved(s) && s->bound) {",
+    "old": "\tif (record_moved(s)) {",
+    "new": "\tif (record_moved(s) && s->bound) {",
     "kills": [
       {
         "test": "AcmpCore.A3UnbindInEveryState",
@@ -902,8 +902,8 @@
   {
     "name": "acmp-rebind-not-persisted",
     "path": "src/acmp.c",
-    "old": "\t\tif (record_moved(s)) {",
-    "new": "\t\tif (record_moved(s) && (s->saved[0] & 0x01u) == 0u) {",
+    "old": "\tif (record_moved(s)) {",
+    "new": "\tif (record_moved(s) && (s->saved[0] & 0x01u) == 0u) {",
     "kills": [
       {
         "test": "AcmpCore.A6BindAnotherSourceRestartsTheSink",
@@ -6182,8 +6182,8 @@
   {
     "name": "acmp-publish-after-response",
     "path": "src/acmp.c",
-    "old": "\tpublish(a);\n\tif (a->owed_count == 0u",
-    "new": "\tif (a->owed_count == 0u",
+    "old": "\tpublish(a);\n\tpersist(a);\n\tif (a->owed_count == 0u",
+    "new": "\tpersist(a);\n\tif (a->owed_count == 0u",
     "kills": [
       {
         "test": "AcmpCore.A31TheBindingIsPublishedBeforeTheResponseThatPromisesIt",
@@ -7818,6 +7818,44 @@
     "original_tests": [
       "AcmpWide.ProbeInTheSlotOfSinkThirtyTwosResponseHoldsNoSink",
       "AcmpWide.ProbeInTheSlotOfSinkThirtyTwosResponseHoldsNoSink"
+    ]
+  },
+  {
+    "name": "acmp-persist-after-response",
+    "path": "src/acmp.c",
+    "old": "\tpublish(a);\n\tpersist(a);\n\tif (a->owed_count == 0u && p_send(a, interface, frame)) {",
+    "new": "\tpublish(a);\n\t(void)persist;\n\tif (a->owed_count == 0u && p_send(a, interface, frame)) {",
+    "kills": [
+      {
+        "test": "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+        "needle": "A1 a new binding is saved before its BIND_RX_RESPONSE is offered"
+      },
+      {
+        "test": "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+        "needle": "A5 an updated binding is saved before its response is offered"
+      },
+      {
+        "test": "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+        "needle": "A3 a cleared binding is saved before its UNBIND_RX_RESPONSE is offered"
+      }
+    ],
+    "original_tests": [
+      "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse"
+    ]
+  },
+  {
+    "name": "acmp-persist-before-publication",
+    "path": "src/acmp.c",
+    "old": "\tpublish(a);\n\tpersist(a);\n\tif (a->owed_count == 0u && p_send(a, interface, frame)) {",
+    "new": "\tpersist(a);\n\tpublish(a);\n\tif (a->owed_count == 0u && p_send(a, interface, frame)) {",
+    "kills": [
+      {
+        "test": "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+        "needle": "A1 the binding is published before it is saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse"
     ]
   },
   {

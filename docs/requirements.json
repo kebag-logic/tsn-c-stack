@@ -240,6 +240,24 @@
     }
   },
   {
+    "id": "ACMP-14",
+    "text": "Before each new frame, after publication, persist each marked sink whose saved binding record moved, so a BIND_RX's or UNBIND_RX's changed binding is persisted before its response is offered; at entry completion persist what remains.",
+    "clauses": [
+      {
+        "text": "Milan v1.2 5.5.3.5.3 and 5.5.3.5.5",
+        "url": "https://avnu.org/resource/milan-specification/"
+      },
+      {
+        "text": "Local persistence contract",
+        "url": "PORTING.md#acmp-callbacks-and-public-fields"
+      }
+    ],
+    "origin": {
+      "text": "ti-sitara-am65x-bsp issue 63",
+      "url": "https://github.com/kebag-logic/ti-sitara-am65x-bsp/issues/63"
+    }
+  },
+  {
     "id": "ACMP-13",
     "text": "At entry completion, and before each new frame, publish, re-arm, admit, persist and report only the sinks the entry changed, and the timers of their interfaces and of an expired one, making the calls a walk over every sink makes, in its order and with its arguments.",
     "clauses": [
