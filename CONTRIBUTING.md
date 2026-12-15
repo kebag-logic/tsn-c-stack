@@ -52,6 +52,7 @@ act pull_request -e "$event" -P ubuntu-24.04=catthehacker/ubuntu:full-latest \
   --artifact-server-path "$(mktemp -d)"
 ```
 
+Push the head first: the workflow's checkout fetches it from GitHub.
 The artifact server lets the evidence upload steps run as they do on GitHub.
 An outside contributor runs the same command and posts its result.
 A maintainer then makes the signed run.
