@@ -398,4 +398,85 @@ TEST(MaapCore, ReentrantPortsAreCountedAndIgnored) {
     EXPECT_EQ(r.frames.size(), 1u); EXPECT_TRUE(r.core.enabled);
 }
 
+// IEEE 1722-2016 Table B.7
+// REQ: MAAP-02, MFRECOVERY-01
+TEST(MaapCore, LinkBounceReprobesHeldRange) {
+    CoreRig r; r.acquire();
+    const auto n = r.frames.size();
+    maap_port_operational(&r.core, false);
+    EXPECT_FALSE(r.valid) << "the held range is withdrawn while the link is down";
+    maap_port_operational(&r.core, true);
+    maap_port_operational(&r.core, false);
+    maap_port_operational(&r.core, true);
+    for (unsigned k = 0; k < 3; ++k) {
+        EXPECT_FALSE(r.valid) << "no allocation before the walk ends";
+        maap_timer_expired(&r.core);
+    }
+    ASSERT_EQ(r.frames.size(), n + 6) << "a PROBE cut short by a second loss, then four PROBEs and ANNOUNCE";
+    for (auto k = n; k < n + 5; ++k) EXPECT_EQ(r.frames[k], pdu(1, kBase, 8, kMac)) << "PROBE for the held range";
+    EXPECT_EQ(r.frames.back(), pdu(3, kBase, 8, kMac));
+    EXPECT_TRUE(r.valid) << "the held range is allocated again after the full walk";
+    EXPECT_EQ(r.core.conflicts, 0u);
+}
+
+// REQ: MAAP-03, MFRECOVERY-01
+TEST(MaapCore, ConflictDuringReprobeDraws) {
+    CoreRig r; r.acquire();
+    maap_port_operational(&r.core, false);
+    maap_port_operational(&r.core, true);
+    ASSERT_EQ(r.core.base, kBase) << "the held range is probed again";
+    r.receive(pdu(3));
+    EXPECT_EQ(r.core.conflicts, 1u);
+    EXPECT_NE(r.core.base, kBase) << "a conflict's Restart! draws a new range";
+    EXPECT_EQ(r.core.preferred, 0u);
+    EXPECT_EQ(r.frames.back(), pdu(1, r.core.base, 8, kMac));
+    maap_port_operational(&r.core, false);
+    maap_port_operational(&r.core, true);
+    EXPECT_NE(r.core.base, kBase) << "the lost range is not supplied again";
+}
+
+// REQ: MAAP-04
+TEST(MaapCore, ReleaseForgetsHeldRange) {
+    CoreRig r; r.acquire();
+    maap_port_operational(&r.core, false);
+    maap_release(&r.core);
+    ASSERT_TRUE(maap_begin(&r.core, 0));
+    maap_port_operational(&r.core, true);
+    EXPECT_NE(r.core.base, kBase) << "Begin! after Release! draws";
+}
+
+// IEEE 1722-2016 Table B.7
+// REQ: MAAP-02, MFRECOVERY-01
+TEST(MaapCore, BeginAfterLossForgetsHeldRange) {
+    CoreRig r; r.acquire();
+    maap_port_operational(&r.core, false);
+    ASSERT_TRUE(maap_begin(&r.core, 0));
+    maap_port_operational(&r.core, true);
+    EXPECT_NE(r.core.base, kBase) << "Begin! without a range after a loss draws";
+
+    CoreRig s; s.acquire();
+    const std::uint64_t other = kBase + 0x100;
+    maap_port_operational(&s.core, false);
+    ASSERT_TRUE(maap_begin(&s.core, other));
+    maap_port_operational(&s.core, true);
+    ASSERT_EQ(s.core.base, other) << "Begin!'s own range is probed";
+    maap_port_operational(&s.core, false);
+    maap_port_operational(&s.core, true);
+    EXPECT_NE(s.core.base, kBase) << "the range held before Begin! is not supplied again";
+}
+
+// IEEE 1722-2016 Table B.7
+// REQ: MAAP-02
+TEST(MaapCore, PortOperationalInDefendDraws) {
+    CoreRig r; r.acquire();
+    maap_port_operational(&r.core, false);
+    maap_port_operational(&r.core, true);
+    for (unsigned k = 0; k < 3; ++k) maap_timer_expired(&r.core);
+    ASSERT_EQ(r.core.state, MAAP_DEFEND);
+    ASSERT_EQ(r.core.base, kBase);
+    maap_port_operational(&r.core, true);
+    EXPECT_EQ(r.core.state, MAAP_PROBE);
+    EXPECT_NE(r.core.base, kBase) << "PortOperational! in DEFEND restarts with a draw";
+}
+
 }

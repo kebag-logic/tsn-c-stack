@@ -5919,6 +5919,95 @@
     ]
   },
   {
+    "name": "maap-held-range-dropped-at-loss",
+    "path": "src/maap.c",
+    "old": "\t\t\tif (m->valid) {\n\t\t\t\tm->held = m->base;\n\t\t\t}",
+    "new": "\t\t\tif (false) {\n\t\t\t\tm->held = m->base;\n\t\t\t}",
+    "kills": [
+      {
+        "test": "MaapCore.LinkBounceReprobesHeldRange",
+        "needle": "PROBE for the held range"
+      },
+      {
+        "test": "MaapCore.ConflictDuringReprobeDraws",
+        "needle": "the held range is probed again"
+      }
+    ],
+    "original_tests": [
+      "MaapCore.LinkBounceReprobesHeldRange",
+      "MaapCore.ConflictDuringReprobeDraws"
+    ]
+  },
+  {
+    "name": "maap-held-range-dropped-by-loss-during-probe",
+    "path": "src/maap.c",
+    "old": "\t\t\tif (m->valid) {\n\t\t\t\tm->held = m->base;\n\t\t\t}",
+    "new": "\t\t\tm->held = m->valid ? m->base : 0u;",
+    "kills": [
+      {
+        "test": "MaapCore.LinkBounceReprobesHeldRange",
+        "needle": "PROBE for the held range"
+      }
+    ],
+    "original_tests": [
+      "MaapCore.LinkBounceReprobesHeldRange"
+    ]
+  },
+  {
+    "name": "maap-held-range-kept-after-conflict",
+    "path": "src/maap.c",
+    "old": "\tm->held = 0;\n\tstop_timer(m);",
+    "new": "\tstop_timer(m);",
+    "kills": [
+      {
+        "test": "MaapCore.ConflictDuringReprobeDraws",
+        "needle": "the lost range is not supplied again"
+      }
+    ],
+    "original_tests": [
+      "MaapCore.ConflictDuringReprobeDraws"
+    ]
+  },
+  {
+    "name": "maap-held-range-supplied-while-active",
+    "path": "src/maap.c",
+    "old": "\t\t\tif (m->state == MAAP_INITIAL && supplied != 0u) {",
+    "new": "\t\t\tif (supplied != 0u) {",
+    "kills": [
+      {
+        "test": "MaapCore.PortOperationalInDefendDraws",
+        "needle": "PortOperational! in DEFEND restarts with a draw"
+      }
+    ],
+    "original_tests": [
+      "MaapCore.PortOperationalInDefendDraws"
+    ]
+  },
+  {
+    "name": "maap-held-range-kept-after-begin",
+    "path": "src/maap.c",
+    "old": "\t\tm->preferred = preferred;\n\t\tm->held = 0;\n",
+    "new": "\t\tm->preferred = preferred;\n",
+    "kills": [
+      {
+        "test": "MaapCore.BeginAfterLossForgetsHeldRange",
+        "needle": "Begin! without a range after a loss draws"
+      },
+      {
+        "test": "MaapCore.BeginAfterLossForgetsHeldRange",
+        "needle": "the range held before Begin! is not supplied again"
+      },
+      {
+        "test": "MaapCore.ReleaseForgetsHeldRange",
+        "needle": "Begin! after Release! draws"
+      }
+    ],
+    "original_tests": [
+      "MaapCore.BeginAfterLossForgetsHeldRange",
+      "MaapCore.ReleaseForgetsHeldRange"
+    ]
+  },
+  {
     "name": "adp-config-entity-id",
     "path": "src/adp.c",
     "old": "wire_put_be(pdu + 4, e->entity_id, 8);",

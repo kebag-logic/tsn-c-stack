@@ -435,6 +435,7 @@ This entropy source traces to [IEEE 1722-2016 B.3.6.1](https://standards.ieee.or
 The `preferred` field holds the range supplied to `maap_begin`, consumed by the first reservation.
 `maap_begin` is accepted only in INITIAL. It refuses an invalid preferred range.
 `maap_port_operational` with link down withdraws the range; link up starts probing, including for a previously active range.
+`struct maap`'s `held` is the base of the range valid at the last link loss, 0 for none. The return from INITIAL probes it again when Begin! supplied no range, also after a loss during those PROBEs, as [IEEE 1722-2016 Table B.7 note a](https://standards.ieee.org/ieee/1722/5979/) allows. Restart! (a conflict, or a link return in PROBE or DEFEND) and `maap_begin` clear it.
 `maap_release` withdraws the range and disables the machine.
 `maap_poll` attempts at most two sends, allowing the final retransmission and ANNOUNCE together.
 It returns true while output or a deferred expiry remains owed.

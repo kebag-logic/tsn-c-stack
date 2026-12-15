@@ -8,7 +8,7 @@ System-header diagnostics are excluded by the analyzer default.
 
 | Analyzer | Suppression | Scope and rationale |
 |---|---|---|
-| cppcheck | `constParameterPointer` | The decoder parameter at [maap.c](../src/maap.c#L262) could be const. Preserve the imported signature in this move. The function only reads it. |
+| cppcheck | `constParameterPointer` | The decoder parameter at [maap.c](../src/maap.c#L268) could be const. Preserve the imported signature in this move. The function only reads it. |
 | cppcheck | `constParameterCallback` | The read-only example callbacks at [gptp](../examples/adp_port.c#L32), [link_up](../examples/adp_port.c#L40) and [seed](../examples/adp_port.c#L46) must match the public mutable-context callback type. Changing it would require an incompatible function-pointer cast. |
 | cppcheck | `redundantAssignment` | The [RV32 backpressure control](../examples/rv32/smoke.c#L137) changes transmit availability across a core call. The send callback reads the earlier value through its context pointer. |
 | clang-tidy | `bugprone-signed-bitwise` | C integer promotion makes byte operands and literal shift counts signed. Values are nonnegative and bounded. The [wire tests](TESTS.md) and undefined-behavior run exercise these operations. |

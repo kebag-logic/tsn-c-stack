@@ -269,10 +269,10 @@
   },
   {
     "id": "MAAP-02",
-    "text": "Reserve valid ranges using three probe retransmissions and randomized timer intervals.",
+    "text": "Reserve valid ranges using three probe retransmissions and randomized timer intervals. Supply the range held at a link loss again when the link returns; draw a new one only after a conflict or without one.",
     "clauses": [
       {
-        "text": "IEEE 1722-2016 B.3.3, B.3.6.1 and B.4, Tables B.8 and B.9",
+        "text": "IEEE 1722-2016 B.3.3, B.3.6.1 and B.4, Table B.7 note a, Tables B.8 and B.9",
         "url": "https://standards.ieee.org/ieee/1722/5979/"
       }
     ]
@@ -812,7 +812,7 @@
   {
     "id": "MFRECOVERY-01",
     "origin": "milan-fpga NFR-REL-01",
-    "text": "Recover core advertisement, discovery, probing and address allocation after delivered link, grandmaster and peer-loss events. Keep bound sinks eligible to reconnect without core reinitialization.",
+    "text": "Recover core advertisement, discovery, probing and address allocation after delivered link, grandmaster and peer-loss events. After a link loss, probe the address range held at the loss again before drawing another. Keep bound sinks eligible to reconnect without core reinitialization.",
     "clauses": [
       {
         "text": "Milan v1.2 5.5.3.5, 5.6.3.5 and 5.6.4.5",
