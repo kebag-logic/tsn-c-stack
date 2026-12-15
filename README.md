@@ -43,7 +43,8 @@ python3 scripts/baremetal.py --work build-rv32 --jobs 16
 
 The cross build uses `-march=rv32i -mabi=ilp32 -ffreestanding`.
 It has no OS headers, heap or unresolved final symbols.
-The [workflow](.github/workflows/quality.yml) requires both target jobs on every PR.
+The [workflow](.github/workflows/quality.yml) runs both target jobs.
+Every PR needs a [signed local CI run](CONTRIBUTING.md#local-ci-mandatory) of both at its current head.
 See [port obligations](docs/PORTING.md#target-builds) and [validation limits](docs/VERIFICATION.md#bare-metal-rv32).
 
 ## Choose a task

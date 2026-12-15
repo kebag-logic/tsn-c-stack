@@ -117,8 +117,9 @@ They need Clang's libFuzzer runtime. A finding becomes a failing host test befor
 
 ## Bare-metal RV32
 
-Both targets are mandatory for every PR. The separate [bare-metal CI job](../.github/workflows/quality.yml)
-installs a RISC-V cross compiler and [QEMU](https://www.qemu.org/) on the hosted runner.
+Both targets are mandatory for every PR, in its [signed local CI run](../CONTRIBUTING.md#local-ci-mandatory).
+The separate [bare-metal CI job](../.github/workflows/quality.yml)
+installs a RISC-V cross compiler and [QEMU](https://www.qemu.org/) on the runner.
 On Ubuntu, install `gcc-riscv64-unknown-elf`, `binutils-riscv64-unknown-elf`, `qemu-system-misc` and CMake.
 
 ```sh
