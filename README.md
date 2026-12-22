@@ -62,6 +62,11 @@ flowchart LR
   ports --> transport[Frames timers and state]
 ```
 
+## Development
+
+AI tools were used to help review and improve this project.
+Architecture decisions, verification and testing are done by the maintainers.
+
 ## Licence
 
 [MIT](LICENSE). Copyright 2026 Kebag Logic.
