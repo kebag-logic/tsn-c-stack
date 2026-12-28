@@ -605,6 +605,23 @@ TEST_F(AcmpCore, P4EachIdOctetChangedAloneIsSaved) {
 }
 
 // REQ: ACMP-13
+TEST_F(AcmpCore, P6EachOctetOfTheRecordIsCompared) {
+    bind(0, kTkA, 0x0102u, kCtl1);
+    std::uint8_t latch[spec::BINDING_BYTES] = {};
+    ASSERT_TRUE(acmp_binding_latch(&a, 0, latch));
+    fk.clear();
+    bind(0, kTkA, 0x0102u, kCtl1);
+    EXPECT_EQ(fk.count(Call::PERSIST), 0u) << "P6 a saved record that differs in no octet is not saved again";
+    for (unsigned j = 0; j < spec::BINDING_BYTES; ++j) {
+        a.sinks[0].saved[j] ^= 0x5Au;
+        fk.clear();
+        bind(0, kTkA, 0x0102u, kCtl1);
+        EXPECT_TRUE(fk.count(Call::PERSIST) == 1u && std::memcmp(a.sinks[0].saved, latch, spec::BINDING_BYTES) == 0)
+            << "P6 a saved record that differs in one octet alone is saved again, octet " << j;
+    }
+}
+
+// REQ: ACMP-13
 TEST_F(AcmpCore, P5TheViewCarriesTheBindingsStreamingWait) {
     bind(0, kTkA, 1, kCtl1, true);
     bind(1, kTkA, 1, kCtl1, false);

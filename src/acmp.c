@@ -256,24 +256,14 @@ static void record_of(const struct acmp_sink *s, uint8_t payload[ACMP_BINDING_BY
 // REQ: ACMP-13
 static bool record_moved(const struct acmp_sink *s)
 {
-	const uint8_t *p = s->saved;
-	bool b = s->bound;
-	uint8_t flags = (uint8_t)(b ? (BIND_VALID | (s->started ? BIND_STARTED : 0u) |
-				       (s->binding.streaming_wait ? BIND_STREAMING_WAIT : 0u)) : 0u);
-	uint16_t unique = b ? s->binding.talker_unique_id : 0u;
-	uint64_t talker = b ? s->binding.talker_entity_id : 0u;
-	uint64_t controller = b ? s->binding.controller_entity_id : 0u;
-	uint32_t th = (uint32_t)(talker >> 32);
-	uint32_t tl = (uint32_t)talker;
-	uint32_t ch = (uint32_t)(controller >> 32);
-	uint32_t cl = (uint32_t)controller;
-	uint32_t diff = (uint32_t)(p[0] ^ flags) | p[1] | (uint32_t)(p[2] ^ (unique >> 8)) |
-			(uint32_t)(p[3] ^ (unique & 0xFFu)) |
-			(p[4] ^ (th >> 24)) | (p[5] ^ ((th >> 16) & 0xFFu)) | (p[6] ^ ((th >> 8) & 0xFFu)) | (p[7] ^ (th & 0xFFu)) |
-			(p[8] ^ (tl >> 24)) | (p[9] ^ ((tl >> 16) & 0xFFu)) | (p[10] ^ ((tl >> 8) & 0xFFu)) | (p[11] ^ (tl & 0xFFu)) |
-			(p[12] ^ (ch >> 24)) | (p[13] ^ ((ch >> 16) & 0xFFu)) | (p[14] ^ ((ch >> 8) & 0xFFu)) | (p[15] ^ (ch & 0xFFu)) |
-			(p[16] ^ (cl >> 24)) | (p[17] ^ ((cl >> 16) & 0xFFu)) | (p[18] ^ ((cl >> 8) & 0xFFu)) | (p[19] ^ (cl & 0xFFu));
-	return diff != 0u;
+	uint8_t record[ACMP_BINDING_BYTES];
+	record_of(s, record);
+	for (unsigned i = 0u; i < ACMP_BINDING_BYTES; ++i) {
+		if (record[i] != s->saved[i]) {
+			return true;
+		}
+	}
+	return false;
 }
 
 // REQ: ACMP-13
