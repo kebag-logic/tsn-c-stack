@@ -20,7 +20,7 @@ class AcmpDebug : public ::testing::Test {
         cfg.entity_id = kOwn;
         cfg.n_interfaces = 1;
         cfg.mac[0] = kMac0;
-        cfg.n_sinks = 2;
+        cfg.n_sinks = ACMP_MAX_SINKS;
         cfg.n_sources = 1;
         ASSERT_TRUE(acmp_init(&a, &cfg, &kPorts, &kEnv));
     }
@@ -37,12 +37,12 @@ class AcmpDebug : public ::testing::Test {
         acmp_rx(&a, 0, f.data(), f.size());
     }
 
-    void restore(std::uint64_t talker, std::uint64_t controller) {
+    void restore(unsigned sink, std::uint64_t talker, std::uint64_t controller) {
         std::uint8_t record[spec::BINDING_BYTES] = {0x03u};
         wire_put_be(record + 2, 1u, 2);
         wire_put_be(record + 4, talker, 8);
         wire_put_be(record + 12, controller, 8);
-        ASSERT_EQ(acmp_restore_binding(&a, 1, record, sizeof record), ACMP_RESTORE_APPLIED);
+        ASSERT_EQ(acmp_restore_binding(&a, sink, record, sizeof record), ACMP_RESTORE_APPLIED);
     }
 
     static void ends(const std::function<void()>& entry) {
@@ -58,7 +58,7 @@ class AcmpDebug : public ::testing::Test {
 TEST_F(AcmpDebug, EveryChangeOfARecordIsMarked) {
     EXPECT_EXIT(ends([&] { command(spec::MSG_BIND_RX_COMMAND, kTkA, kCtl1); }), ::testing::ExitedWithCode(0), "")
         << "a new binding is marked for its save";
-    restore(kTkA, kCtl1);
+    restore(1, kTkA, kCtl1);
     EXPECT_EXIT(ends([&] { command(spec::MSG_BIND_RX_COMMAND, kTkA, kCtl2); }), ::testing::ExitedWithCode(0), "")
         << "an updated binding is marked for its save";
     EXPECT_EXIT(ends([&] { command(spec::MSG_BIND_RX_COMMAND, kTkB, kCtl1); }), ::testing::ExitedWithCode(0), "")
@@ -71,7 +71,8 @@ TEST_F(AcmpDebug, EveryChangeOfARecordIsMarked) {
 
 // REQ: ACMP-13, ACMP-14
 TEST_F(AcmpDebug, AnUnmarkedChangeStopsTheBuild) {
-    restore(kTkA, kCtl1);
+    restore(1, kTkA, kCtl1);
+    acmp_open(&a);
     a.sinks[1].binding.controller_entity_id ^= 1u;
     EXPECT_EXIT(ends([&] { acmp_timer_expired(&a, 0); }), ::testing::KilledBySignal(SIGABRT),
                 "each change of a binding record is marked")
@@ -82,4 +83,15 @@ TEST_F(AcmpDebug, AnUnmarkedChangeStopsTheBuild) {
                     command(spec::MSG_GET_RX_STATE_COMMAND, kTkA, kCtl1);
                 }), ::testing::KilledBySignal(SIGABRT), "each change of a binding record is marked")
         << "an unmarked change stops before the next frame is offered";
+}
+
+// REQ: ACMP-13, ACMP-14
+TEST_F(AcmpDebug, TheCheckReachesTheLastSink) {
+    ASSERT_EQ(ACMP_MAX_SINKS, 33u) << "the last sink is alone in the second mark word";
+    restore(32, kTkA, kCtl1);
+    acmp_open(&a);
+    a.sinks[32].binding.controller_entity_id ^= 1u;
+    EXPECT_EXIT(ends([&] { acmp_timer_expired(&a, 0); }), ::testing::KilledBySignal(SIGABRT),
+                "each change of a binding record is marked")
+        << "an unmarked change of the last sink stops at the next completed entry";
 }

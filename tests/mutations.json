@@ -9021,6 +9021,140 @@
     ]
   },
   {
+    "name": "record-mark-lost-on-another-interface-at-bind",
+    "path": "src/acmp.c",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tbool sw",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (interface == s->interface) {\n\t\tmark_record(a, k);\n\t} else {\n\t\tmark(a, k);\n\t}\n\tbool sw",
+    "kills": [
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "a new binding is saved once, for its sink, before its response, whatever interface it arrives on",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "S1 an updated binding is saved once, for its sink",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface"
+    ]
+  },
+  {
+    "name": "record-mark-lost-on-another-interface-at-unbind",
+    "path": "src/acmp.c",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tif (s->state",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (interface == s->interface) {\n\t\tmark_record(a, k);\n\t} else {\n\t\tmark(a, k);\n\t}\n\tif (s->state",
+    "kills": [
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "a cleared binding is saved once, for its sink, before its response, whatever interface it arrives on",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface"
+    ]
+  },
+  {
+    "name": "record-mark-in-two-words",
+    "path": "src/acmp.c",
+    "old": "\ta->unsaved[k / 32u] |= 1u << (k % 32u);",
+    "new": "\ta->unsaved[(k / 32u) & 1u] |= 1u << (k % 32u);",
+    "kills": [
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "a new binding is saved once, for its sink, before its response, whatever interface it arrives on",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface"
+    ]
+  },
+  {
+    "name": "record-mark-at-a-delay-expiry",
+    "path": "src/acmp.c",
+    "old": "\tsm_stop(s);\n\tif (kind == ACMP_TIMER_DELAY) {",
+    "new": "\tsm_stop(s);\n\tif (kind == ACMP_TIMER_DELAY) {\n\t\tmark_record(a, k);",
+    "kills": [
+      {
+        "test": "AcmpSaved.AnExpiryThatSendsComparesNoRecord",
+        "needle": "S2 eight delayed probes compare no record",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.AnExpiryThatSendsComparesNoRecord"
+    ]
+  },
+  {
+    "name": "record-mark-cleared-at-completion-only",
+    "path": "src/acmp.c",
+    "old": "\tpublish(a);\n\tpersist(a);\n",
+    "new": "\tpublish(a);\n\tuint32_t kept[ACMP_DIRTY_WORDS];\n\tmemcpy(kept, a->unsaved, sizeof kept);\n\tpersist(a);\n\tmemcpy(a->unsaved, kept, sizeof kept);\n",
+    "kills": [
+      {
+        "test": "AcmpSaved.ABindThatProbesComparesItsRecordOnce",
+        "needle": "S3 the response, the probe and the completion compare the record once",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.ABindThatProbesComparesItsRecordOnce"
+    ]
+  },
+  {
+    "name": "record-check-of-marked-sinks-only",
+    "path": "src/acmp.c",
+    "old": "\t\tassert(!record_moved(&a->sinks[k]) &&",
+    "new": "\t\tassert((((a->dirty[k / 32u] >> (k % 32u)) & 1u) == 0u || !record_moved(&a->sinks[k])) &&",
+    "kills": [
+      {
+        "test": "AcmpDebug.AnUnmarkedChangeStopsTheBuild",
+        "needle": "an unmarked change stops at the next completed entry",
+        "arm": "acmp_debug"
+      }
+    ],
+    "original_tests": [
+      "AcmpDebug.AnUnmarkedChangeStopsTheBuild"
+    ]
+  },
+  {
+    "name": "record-saves-in-two-words",
+    "path": "src/acmp.c",
+    "old": "w < ACMP_DIRTY_WORDS; ++w) {\n\t\tuint32_t bits = a->unsaved[w];",
+    "new": "w < ACMP_DIRTY_WORDS && w < 2u; ++w) {\n\t\tuint32_t bits = a->unsaved[w];",
+    "kills": [
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "S1 a new binding is saved once, for its sink",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface"
+    ]
+  },
+  {
+    "name": "record-check-stops-at-sink-31",
+    "path": "src/acmp.c",
+    "old": "k < a->cfg.n_sinks; ++k) {\n\t\tassert(",
+    "new": "k < a->cfg.n_sinks && k < 32u; ++k) {\n\t\tassert(",
+    "kills": [
+      {
+        "test": "AcmpDebug.TheCheckReachesTheLastSink",
+        "needle": "an unmarked change of the last sink stops at the next completed entry",
+        "arm": "acmp_debug"
+      }
+    ],
+    "original_tests": [
+      "AcmpDebug.TheCheckReachesTheLastSink"
+    ]
+  },
+  {
     "name": "entity-wrong-count",
     "path": "examples/entities/ax7101/entity_config.c",
     "old": "        .talker_stream_sources = 2u,",

@@ -365,7 +365,7 @@ The binding record holds the sink's bound and started levels, STREAMING_WAIT, th
 Three functions of `src/acmp.c` change one of them in an open instance, and each sets both marks with `mark_record`: `bind`, `unbind` and `acmp_set_started`.
 `acmp_restore_binding` and `acmp_restore_rollback` write the saved record themselves and need no `unsaved` mark.
 A new function that changes a field of the record calls `mark_record` before the next frame or completion. Without it the change is never announced to `env->persist`, and a reset loses it.
-A build without `NDEBUG` checks this: after each persistence it compares every sink's record with its saved one and stops on a difference, with the message `each change of a binding record is marked`.
+A build without `NDEBUG` checks this: after each persistence it compares every sink's record with its saved one. A mismatch trips the assertion `each change of a binding record is marked`. The port decides how to report it.
 That check costs one comparison for each sink at each frame and completion, so a release build leaves it out.
 
 ### ACMP counters
