@@ -431,6 +431,8 @@ struct acmp {
 	uint32_t now;
 	bool timer_armed[ACMP_MAX_INTERFACES];
 	uint32_t timer_at[ACMP_MAX_INTERFACES];
+	// REQ: ACMP-15
+	uint32_t left_if;
 	// REQ: ACMP-13
 	uint32_t dirty[ACMP_DIRTY_WORDS];
 	uint32_t dirty_if;

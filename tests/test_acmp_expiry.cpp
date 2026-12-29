@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <iterator>
+#include <ostream>
 #include <vector>
 
 #include "acmp.h"
@@ -23,16 +25,35 @@ namespace {
 constexpr unsigned kSinks = 8u;
 constexpr unsigned kOther = kSinks;
 
+std::uint32_t after(std::uint32_t x) {
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return x;
+}
+
+std::uint32_t drawn(std::uint32_t state) {
+    return ((after(state) >> 16) * (spec::TMR_DELAY_MAX_MS + 1u)) >> 16;
+}
+
 std::uint32_t state_drawing(std::uint32_t ms) {
-    for (std::uint32_t s = 1;; ++s) {
-        std::uint32_t x = s;
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        if ((((x >> 16) * (spec::TMR_DELAY_MAX_MS + 1u)) >> 16) == ms) {
-            return s;
-        }
+    std::uint32_t s = 1;
+    while (drawn(s) != ms) {
+        ++s;
     }
+    return s;
+}
+
+struct Running {
+    unsigned state;
+    unsigned timer;
+    std::uint32_t deadline;
+    std::uint32_t discovery_ends;
+    bool operator==(const Running&) const = default;
+};
+
+void PrintTo(const Running& r, std::ostream* os) {
+    *os << "state " << r.state << " timer " << r.timer << " at " << r.deadline << " discovery " << r.discovery_ends;
 }
 
 unsigned served_of(unsigned left) {
@@ -66,14 +87,18 @@ class AcmpExpiry : public ::testing::Test {
         static_cast<void>(acmp_rx(&a, interface, f.data(), f.size()));
     }
     void bind(unsigned k, std::uint64_t talker = kTkA) {
+        static_cast<void>(command(spec::MSG_BIND_RX_COMMAND, k, talker));
+    }
+    bool command(std::uint8_t msg, unsigned k, std::uint64_t talker = kTkA) {
         Pdu p;
-        p.msg = spec::MSG_BIND_RX_COMMAND;
+        p.msg = msg;
         p.controller = kCtl1;
         p.talker = talker;
         p.listener = kOwn;
         p.talker_uid = 1u;
         p.listener_uid = static_cast<std::uint16_t>(k);
-        rx(p, a.sinks[k].interface);
+        auto f = acmpdu(p);
+        return acmp_rx(&a, a.sinks[k].interface, f.data(), f.size());
     }
     void answer(unsigned k, std::uint8_t status = spec::STATUS_SUCCESS) {
         const acmp_sink& s = a.sinks[k];
@@ -236,6 +261,212 @@ TEST_F(AcmpExpiry, HeldProbesCountAndNeverShutOutATimeout) {
         << "X5 the timeout behind four held probes is served after them, not shut out";
 }
 
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull) {
+    for (const bool waits : {true, false}) {
+        SetUp();
+        const std::uint32_t start = fk.now;
+        bind(0);
+        bind(1);
+        fk.now = start + spec::TMR_NO_RESP_MS;
+        while (a.sinks[1].state != ACMP_PRB_W_RESP2) {
+            call();
+        }
+        bind(2);
+        fk.now = start + 2u * spec::TMR_NO_RESP_MS - 1u;
+        fk.room = false;
+        for (unsigned n = 0; n < ACMP_OWED_MAX - 1u; ++n) {
+            ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0)) << "X10 one slot is left free";
+        }
+        ASSERT_FALSE(waits && command(spec::MSG_BIND_RX_COMMAND, 3)) << "X10 a BIND_RX waits for two free slots";
+        ASSERT_EQ(a.bind_waiting, waits);
+        ++fk.now;
+        call();
+        fk.room = waits;
+        static_cast<void>(acmp_poll(&a));
+        fk.room = false;
+        ASSERT_TRUE(waits ? command(spec::MSG_BIND_RX_COMMAND, 3) :
+                            a.owed_count == ACMP_OWED_MAX || command(spec::MSG_GET_RX_STATE_COMMAND, 0));
+        ASSERT_EQ(a.owed_count, ACMP_OWED_MAX) << "X10 the queue is full before the next call";
+        ++fk.now;
+        for (unsigned n = 0; n < 4u; ++n) {
+            call();
+        }
+        fk.room = true;
+        std::vector<unsigned> retries;
+        for (unsigned n = 0; n < 40u; ++n, ++fk.now) {
+            fk.clear();
+            static_cast<void>(acmp_poll(&a));
+            acmp_timer_expired(&a, 0);
+            for (const Sent& s : fk.sent) {
+                const Pdu p = read(s.bytes.data());
+                if (p.msg == spec::MSG_PROBE_TX_COMMAND && p.listener_uid == 2u) {
+                    retries.push_back(p.seq);
+                }
+            }
+        }
+        EXPECT_EQ(a.probes_lost, 0u) << "X10 a probe that was due when a call ended is not dropped by the next one";
+        EXPECT_EQ(retries, std::vector<unsigned>{a.sinks[2].probe_seq}) << "X10 sink 2's retry leaves once a slot is free";
+    }
+}
+
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected) {
+    const std::uint32_t start = fk.now;
+    bind(0);
+    bind(1);
+    available();
+    bind(2, kTkB);
+    fk.now = start + spec::TMR_NO_RESP_MS;
+    fk.room = false;
+    for (unsigned n = 0; n < ACMP_OWED_MAX - 1u; ++n) {
+        ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0));
+    }
+    ASSERT_FALSE(command(spec::MSG_BIND_RX_COMMAND, 3)) << "X13 a BIND_RX waits for two free slots";
+    call();
+    Adp gone;
+    gone.entity = kTkA;
+    gone.msg = spec::ADPDU_ENTITY_DEPARTING;
+    auto f = adpdu(gone);
+    acmp_adp_rx(&a, 0, f.data(), f.size());
+    ASSERT_TRUE(a.sinks[0].state == ACMP_PRB_W_AVAIL && a.sinks[1].state == ACMP_PRB_W_AVAIL)
+        << "X13 the departure cancels the first two retries, held or not";
+    fk.room = true;
+    static_cast<void>(acmp_poll(&a));
+    fk.room = false;
+    ASSERT_TRUE(command(spec::MSG_BIND_RX_COMMAND, 3) && a.owed_count == ACMP_OWED_MAX);
+    ++fk.now;
+    call();
+    EXPECT_TRUE(a.probes_lost == 0u && a.sinks[2].state == ACMP_PRB_W_RESP && a.sinks[2].probe_held)
+        << "X13 the third retry, due while the BIND_RX waited, is held after both held ones are cancelled";
+}
+
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, AQueueThatStaysFullHoldsEveryProbeAndNoneForEver) {
+    for (unsigned k = 0; k < kSinks; ++k) {
+        fk.now += k == kSinks - 1u ? 1u : 0u;
+        bind(k);
+    }
+    fk.now += spec::TMR_NO_RESP_MS - 1u;
+    fk.room = false;
+    for (unsigned n = 0; n < ACMP_OWED_MAX - served_of(kSinks - 1u); ++n) {
+        ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0));
+    }
+    call();
+    const unsigned owed = served_of(kSinks - 1u);
+    const unsigned held = kSinks - 1u - owed;
+    ASSERT_EQ(a.owed_count, ACMP_OWED_MAX) << "X14 the probes of the first call fill the queue";
+    for (unsigned pass = 0; pass < 300u; ++pass) {
+        ++fk.now;
+        static_cast<void>(acmp_poll(&a));
+        call();
+        EXPECT_LE(a.owed_count, ACMP_OWED_MAX);
+    }
+    const bool late_held = held != 0u;
+    EXPECT_EQ(a.probes_lost, late_held ? 0u : 1u)
+        << "X14 a probe that falls due in the next call is held with those left, and lost only when none was";
+    fk.room = true;
+    unsigned probes = 0;
+    unsigned passes = 0;
+    for (; passes < 60u && (a.owed_count != 0u || a.left_if != 0u || probes < owed + held + (late_held ? 1u : 0u)); ++passes) {
+        ++fk.now;
+        fk.clear();
+        static_cast<void>(acmp_poll(&a));
+        for (const Sent& s : fk.sent) {
+            probes += read(s.bytes.data()).msg == spec::MSG_PROBE_TX_COMMAND ? 1u : 0u;
+        }
+        call();
+        for (const Sent& s : fk.sent) {
+            probes += read(s.bytes.data()).msg == spec::MSG_PROBE_TX_COMMAND ? 1u : 0u;
+        }
+    }
+    EXPECT_LE(passes, ACMP_OWED_MAX + kSinks + due_calls(kSinks))
+        << "X14 once the egress takes frames the held probes leave one a pass, and the note is cleared";
+    EXPECT_EQ(probes, owed + held + (late_held ? 1u : 0u)) << "X14 every held probe leaves once";
+}
+
+// REQ: ACMP-15, ACMP-06
+TEST_F(AcmpExpiry, ASinksDiscoveryAndItsTimerDueTogetherAreTwo) {
+    for (unsigned k = 0; k < kSinks; ++k) {
+        bind(k);
+        answer(k);
+    }
+    const std::uint32_t end = a.sinks[0].timer_deadline;
+    fk.now = end - spec::VALID_TIME_UNIT_MS;
+    available();
+    fk.now = end;
+    call();
+    unsigned served = 0;
+    for (unsigned k = 0; k < kSinks; ++k) {
+        served += a.sinks[k].discovered ? 0u : 1u;
+        served += a.sinks[k].state == ACMP_SETTLED_NO_RSV ? 0u : 1u;
+    }
+    EXPECT_EQ(served, served_of(2u * kSinks)) << "X15 a sink's discovery and its TMR_NO_TK are two expiries";
+}
+
+// REQ: ACMP-15, ACMP-06
+TEST_F(AcmpExpiry, ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue) {
+    for (const bool discoveries_first : {true, false}) {
+        SetUp();
+        for (unsigned k = 4; k < kSinks; ++k) {
+            bind(k, kTkB);
+            answer(k);
+        }
+        available(kTkB);
+        const std::uint32_t ends = a.sinks[4].adp_deadline;
+        fk.now = discoveries_first ? ends + 50u - spec::TMR_NO_RESP_MS : ends - 50u - spec::TMR_NO_RESP_MS;
+        for (unsigned k = 0; k < 4u; ++k) {
+            bind(k);
+        }
+        fk.now = ends + 60u;
+        for (unsigned left = kSinks; left != 0u;) {
+            call();
+            left -= served_of(left);
+            unsigned aged = 0;
+            unsigned retried = 0;
+            for (unsigned k = 0; k < 4u; ++k) {
+                aged += a.sinks[4u + k].discovered ? 0u : 1u;
+                retried += a.sinks[k].state == ACMP_PRB_W_RESP2 ? 1u : 0u;
+            }
+            const unsigned done = kSinks - left;
+            EXPECT_EQ(discoveries_first ? aged : retried, std::min(done, 4u))
+                << "X16 the kind that fell due first is served first";
+            EXPECT_EQ(discoveries_first ? retried : aged, done - std::min(done, 4u)) << "X16 the other kind follows it";
+        }
+    }
+}
+
+// REQ: ACMP-15
+TEST_F(AcmpExpiry, EveryConfiguredSinkIsServedInDeadlineOrderAcrossTheClockWrap) {
+    cfg.n_sinks = ACMP_MAX_SINKS;
+    std::fill(std::begin(cfg.sink_interface), std::end(cfg.sink_interface), std::uint8_t{0});
+    ASSERT_TRUE(acmp_init(&a, &cfg, &kPorts, &kEnv));
+    const std::uint32_t first = 0u - ACMP_MAX_SINKS / 4u;
+    std::vector<unsigned> order;
+    for (unsigned at = 0; at <= ACMP_MAX_SINKS / 2u; ++at) {
+        fk.now = first + at - spec::TMR_NO_RESP_MS;
+        for (unsigned k = 0; k < ACMP_MAX_SINKS; ++k) {
+            if ((ACMP_MAX_SINKS - 1u - k) / 2u == at) {
+                bind(k);
+                order.push_back(k);
+            }
+        }
+    }
+    ASSERT_EQ(order.size(), ACMP_MAX_SINKS) << "X11 every sink is bound, the last ones first and two at a time";
+    fk.now = first + ACMP_MAX_SINKS;
+    std::vector<unsigned> served;
+    for (unsigned calls = 0; calls < due_calls(ACMP_MAX_SINKS); ++calls) {
+        call();
+        for (unsigned n = 0; n < fk.sent.size(); ++n) {
+            served.push_back(probed(n));
+        }
+        const std::uint32_t next = served.size() < order.size() ? a.sinks[order[served.size()]].timer_deadline :
+                                                                  fk.now + spec::TMR_NO_RESP_MS;
+        EXPECT_EQ(fk.at[0], next) << "X11 the port gets the oldest deadline left";
+    }
+    EXPECT_EQ(served, order) << "X11 every configured sink probes, in the order the timers fell due";
+}
+
 // REQ: ACMP-15
 TEST_F(AcmpExpiry, AnotherInterfacesTimersAreNeitherServedNorCounted) {
     bind(kOther);
@@ -246,6 +477,7 @@ TEST_F(AcmpExpiry, AnotherInterfacesTimersAreNeitherServedNorCounted) {
     fk.now += spec::TMR_NO_RESP_MS;
     const std::uint32_t other = a.sinks[kOther].timer_deadline;
     call();
+    EXPECT_EQ(a.left_if, served_of(kSinks) < kSinks ? 1u : 0u) << "X6 the call notes the timers it left on its interface";
     EXPECT_TRUE(fk.sent.size() == served_of(kSinks) && probed(0) == 0u)
         << "X6 the other interface's older timer takes no place in the call";
     EXPECT_TRUE(a.sinks[kOther].state == ACMP_PRB_W_RESP && a.sinks[kOther].timer_deadline == other && fk.at[1] == other)
@@ -253,6 +485,28 @@ TEST_F(AcmpExpiry, AnotherInterfacesTimersAreNeitherServedNorCounted) {
     call(1u);
     EXPECT_TRUE(fk.sent.size() == 1u && fk.sent[0].interface == 1u && probed(0) == kOther)
         << "X6 the other interface's own call serves it";
+    EXPECT_EQ(a.left_if, served_of(kSinks) < kSinks ? 1u : 0u) << "X6 that call leaves the first interface's note alone";
+    for (unsigned left = kSinks - served_of(kSinks); left != 0u; left -= served_of(left)) {
+        call();
+    }
+    EXPECT_EQ(a.left_if, 0u) << "X6 the call that serves the last due timer clears the note";
+}
+
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, TimersLeftOnOneInterfaceHoldNoProbeOfTheOther) {
+    for (unsigned k = 0; k < kSinks; ++k) {
+        bind(k);
+    }
+    bind(kOther);
+    fk.now += spec::TMR_NO_RESP_MS;
+    fk.room = false;
+    call();
+    while (a.owed_count < ACMP_OWED_MAX) {
+        ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0));
+    }
+    call(1u);
+    EXPECT_TRUE(a.probes_lost == 1u && a.probes_held == 0u && a.sinks[kOther].state == ACMP_PRB_W_RESP2)
+        << "X12 with nothing left on its own interface and no probe held, a probe that finds the queue full is lost";
 }
 
 // REQ: ACMP-15, ACMP-06
@@ -282,7 +536,8 @@ TEST_F(AcmpExpiry, ATimerThatFallsDueDuringTheCallIsServedInIt) {
 // REQ: ACMP-15
 TEST_F(AcmpExpiry, WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates) {
     const std::uint32_t start = fk.now;
-    a.rng = state_drawing(300u);
+    const std::uint32_t first_draw = state_drawing(300u);
+    a.rng = first_draw;
     a.seeded = true;
     bind(4);
     answer(4);
@@ -300,9 +555,12 @@ TEST_F(AcmpExpiry, WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates) {
     acmp_timer_expired(&a, 0);
     ASSERT_EQ(a.sinks[2].state, ACMP_PRB_W_RESP2) << "X7 sink 2 has sent its second probe";
     fk.now += 2u;
+    std::vector<std::array<std::uint8_t, spec::FRAME_BYTES>> expected;
     bind(6, kTkB);
+    expected.push_back(fk.sent.back().bytes);
     fk.now += 1u;
     bind(5, kTkB);
+    expected.push_back(fk.sent.back().bytes);
     fk.now += spec::TMR_NO_RESP_MS + 7u;
     fk.clear();
     unsigned calls = 0;
@@ -310,21 +568,31 @@ TEST_F(AcmpExpiry, WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates) {
         acmp_timer_expired(&a, 0);
     }
     EXPECT_EQ(calls, due_calls(6u)) << "X7 a TMR_NO_TK, a discovery, a TMR_RETRY and three TMR_NO_RESP are six expiries";
-    std::vector<unsigned> frames;
+    std::vector<std::array<std::uint8_t, spec::FRAME_BYTES>> frames;
     for (const Sent& s : fk.sent) {
-        frames.push_back(read(s.bytes.data()).listener_uid);
+        EXPECT_EQ(s.interface, 0u) << "X7 each probe leaves on its sink's interface";
+        frames.push_back(s.bytes);
     }
-    std::vector<unsigned> states;
+    EXPECT_EQ(frames, expected) << "X7 the two retries repeat their probes octet by octet, in the order they fell due";
+    std::vector<Running> running;
     for (unsigned k = 0; k < kSinks; ++k) {
-        states.push_back(a.sinks[k].state);
+        const acmp_sink& s = a.sinks[k];
+        running.push_back({s.state, s.timer, s.timer == ACMP_TIMER_NONE ? 0u : s.timer_deadline,
+                           s.adp_armed ? s.adp_deadline : 0u});
     }
-    EXPECT_EQ(frames, (std::vector<unsigned>{6u, 5u})) << "X7 the probes, in the order their timers fell due";
-    EXPECT_EQ(states, (std::vector<unsigned>{ACMP_UNBOUND, ACMP_SETTLED_NO_RSV, ACMP_PRB_W_RETRY, ACMP_PRB_W_DELAY,
-                                             ACMP_PRB_W_DELAY, ACMP_PRB_W_RESP2, ACMP_PRB_W_RESP2, ACMP_UNBOUND}))
-        << "X7 each sink's state";
-    EXPECT_TRUE(!a.sinks[1].discovered && a.sinks[4].timer_deadline == fk.now + 300u &&
-                a.sinks[3].timer_deadline == fk.now + a.last_draw_ms && a.draws == 2u)
-        << "X7 the delays are drawn in the order the timers fell due";
+    const std::uint32_t tk_b = start + spec::TMR_NO_TK_MS + 50u - spec::VALID_TIME_UNIT_MS;
+    const std::uint32_t tk_a_ends = start + spec::TMR_NO_TK_MS + 100u - spec::TMR_RETRY_MS + 10u * spec::VALID_TIME_UNIT_MS;
+    const Running unbound{ACMP_UNBOUND, ACMP_TIMER_NONE, 0u, 0u};
+    const Running repeated{ACMP_PRB_W_RESP2, ACMP_TIMER_NO_RESP, fk.now + spec::TMR_NO_RESP_MS, 0u};
+    EXPECT_EQ(running, (std::vector<Running>{
+                           unbound,
+                           {ACMP_SETTLED_NO_RSV, ACMP_TIMER_NO_TK, tk_b + spec::TMR_NO_TK_MS, 0u},
+                           {ACMP_PRB_W_RETRY, ACMP_TIMER_RETRY, fk.now + spec::TMR_RETRY_MS, 0u},
+                           {ACMP_PRB_W_DELAY, ACMP_TIMER_DELAY, fk.now + drawn(after(first_draw)), tk_a_ends},
+                           {ACMP_PRB_W_DELAY, ACMP_TIMER_DELAY, fk.now + 300u, tk_a_ends},
+                           repeated, repeated, unbound}))
+        << "X7 each sink's state, connection timer and discovery deadline, the delays drawn in the order due";
+    EXPECT_EQ(fk.at[0], fk.now + drawn(after(first_draw))) << "X7 the port holds the earliest of them";
 }
 
 }

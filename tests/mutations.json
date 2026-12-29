@@ -2400,8 +2400,8 @@
   {
     "name": "owed-timer-probe-not-held",
     "path": "src/acmp.c",
-    "old": "\tif (probes && probe_yields(a)) {",
-    "new": "\tif (probes && probe_yields(a) && kind == ACMP_TIMER_NONE) {",
+    "old": "\tif (probes && probe_yields(a, s->interface)) {",
+    "new": "\tif (probes && probe_yields(a, s->interface) && kind == ACMP_TIMER_NONE) {",
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
@@ -9285,7 +9285,7 @@
       },
       {
         "test": "AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates",
-        "needle": "X7 the probes, in the order their timers fell due",
+        "needle": "X7 the two retries repeat their probes octet by octet, in the order they fell due",
         "arm": "acmp_expiry"
       }
     ],
@@ -9411,6 +9411,184 @@
     ],
     "original_tests": [
       "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap"
+    ]
+  },
+  {
+    "name": "expiry-discovery-and-its-timer-count-one",
+    "path": "src/acmp.c",
+    "old": "\t\t\ttk_departed(s);\n\t\t} else {\n\t\t\tsm_expired(a, k);\n",
+    "new": "\t\t\ttk_departed(s);\n\t\t\tif (sm_running(s) && due(s->timer_deadline, now(a))) {\n\t\t\t\tsm_expired(a, k);\n\t\t\t}\n\t\t} else {\n\t\t\tsm_expired(a, k);\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.ASinksDiscoveryAndItsTimerDueTogetherAreTwo",
+        "needle": "X15 a sink's discovery and its TMR_NO_TK are two expiries",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.ASinksDiscoveryAndItsTimerDueTogetherAreTwo"
+    ]
+  },
+  {
+    "name": "expiry-discovery-behind-every-timer",
+    "path": "src/acmp.c",
+    "old": "\t\tearliest(&any, &at, s->adp_armed, s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
+    "new": "\t\tearliest(&any, &at, s->adp_armed, due(s->adp_deadline, now(a)) ? now(a) : s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
+    "kills": [
+      {
+        "test": "AcmpExpiry.ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue",
+        "needle": "X16 the kind that fell due first is served first",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue"
+    ]
+  },
+  {
+    "name": "expiry-discovery-before-every-timer",
+    "path": "src/acmp.c",
+    "old": "\t\tearliest(&any, &at, s->adp_armed, s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
+    "new": "\t\tearliest(&any, &at, s->adp_armed, due(s->adp_deadline, now(a)) ? now(a) - 100000u : s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
+    "kills": [
+      {
+        "test": "AcmpExpiry.ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue",
+        "needle": "X16 the kind that fell due first is served first",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue"
+    ]
+  },
+  {
+    "name": "expiry-choice-stops-at-sink-31",
+    "path": "src/acmp.c",
+    "old": "\tuint32_t at = 0u;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n\t\tconst struct acmp_sink *s = &a->sinks[k];\n\t\tif (s->interface != interface) {",
+    "new": "\tuint32_t at = 0u;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks && k < 32u; ++k) {\n\t\tconst struct acmp_sink *s = &a->sinks[k];\n\t\tif (s->interface != interface) {",
+    "kills": [
+      {
+        "test": "AcmpExpiry.EveryConfiguredSinkIsServedInDeadlineOrderAcrossTheClockWrap",
+        "needle": "X11 every configured sink probes, in the order the timers fell due",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.EveryConfiguredSinkIsServedInDeadlineOrderAcrossTheClockWrap"
+    ]
+  },
+  {
+    "name": "expiry-retry-with-its-own-sequence",
+    "path": "src/acmp.c",
+    "old": "\tp.seq = s->probe_seq;",
+    "new": "\tp.seq = (uint16_t)(s->probe_seq + (s->probe_retried ? 1u : 0u));",
+    "kills": [
+      {
+        "test": "AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates",
+        "needle": "X7 the two retries repeat their probes octet by octet, in the order they fell due",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates"
+    ]
+  },
+  {
+    "name": "expiry-left-not-noted",
+    "path": "src/acmp.c",
+    "old": "\t\ta->left_if |= 1u << interface;\n",
+    "new": "",
+    "kills": [
+      {
+        "test": "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
+        "needle": "X10 a probe that was due when a call ended is not dropped by the next one",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
+        "needle": "X6 the call notes the timers it left on its interface",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected",
+        "needle": "X13 the third retry, due while the BIND_RX waited, is held after both held ones are cancelled",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
+      "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
+      "AcmpExpiry.ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected"
+    ]
+  },
+  {
+    "name": "expiry-left-noted-only-for-a-waiting-bind",
+    "path": "src/acmp.c",
+    "old": "\tif (a->timer_armed[interface] && due(a->timer_at[interface], now(a))) {",
+    "new": "\tif (a->bind_waiting && a->timer_armed[interface] && due(a->timer_at[interface], now(a))) {",
+    "kills": [
+      {
+        "test": "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
+        "needle": "X10 a probe that was due when a call ended is not dropped by the next one",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.AQueueThatStaysFullHoldsEveryProbeAndNoneForEver",
+        "needle": "X14 a probe that falls due in the next call is held with those left, and lost only when none was",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
+      "AcmpExpiry.AQueueThatStaysFullHoldsEveryProbeAndNoneForEver"
+    ]
+  },
+  {
+    "name": "expiry-left-never-cleared",
+    "path": "src/acmp.c",
+    "old": "\ta->left_if &= ~(1u << interface);\n",
+    "new": "",
+    "kills": [
+      {
+        "test": "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
+        "needle": "X6 the call that serves the last due timer clears the note",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted"
+    ]
+  },
+  {
+    "name": "expiry-left-cleared-for-every-interface",
+    "path": "src/acmp.c",
+    "old": "\ta->left_if &= ~(1u << interface);\n",
+    "new": "\ta->left_if = 0u;\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
+        "needle": "X6 that call leaves the first interface's note alone",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted"
+    ]
+  },
+  {
+    "name": "expiry-left-read-for-every-interface",
+    "path": "src/acmp.c",
+    "old": "\tif (((a->left_if >> interface) & 1u) != 0u) {",
+    "new": "\t(void)interface;\n\tif (a->left_if != 0u) {",
+    "kills": [
+      {
+        "test": "AcmpExpiry.TimersLeftOnOneInterfaceHoldNoProbeOfTheOther",
+        "needle": "X12 with nothing left on its own interface and no probe held, a probe that finds the queue full is lost",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.TimersLeftOnOneInterfaceHoldNoProbeOfTheOther"
     ]
   },
   {

@@ -38,14 +38,14 @@ Build, memory and testing policies are local decisions. They have source links r
 ## ACMP expiries in one call
 
 ACMP-15 originates from [issue #61](https://github.com/kebag-logic/tsn-c-stack/issues/61).
-A call of `acmp_timer_expired` serves a fixed number of due timers, so its cost does not grow with the sinks that fall due together.
+A call of `acmp_timer_expired` serves a fixed number of due timers, so its actions, a probe or a change of state, do not grow with the sinks that fall due together. It still scans every sink to choose each timer.
 The timers left keep their deadlines, and the port gets the oldest of them again, past or not.
 The [port contract](PORTING.md#acmp-expiries-in-one-call) gives the order, the count and what a port must do with a past deadline.
 Both Linux and bare-metal RV32 are required.
 
 | ID | Required behavior | Clause |
 |---|---|---|
-| ACMP-15 | In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the next expiry serves the rest. | [Local expiry contract](PORTING.md#acmp-expiries-in-one-call); [Milan v1.2 5.5.3.5 and 5.6.4.5.4](https://avnu.org/resource/milan-specification/) |
+| ACMP-15 | In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. After a call that left due timers, the interface's next call holds each probe that finds the owed set full instead of losing it. | [Local expiry contract](PORTING.md#acmp-expiries-in-one-call); [Milan v1.2 5.5.3.5 and 5.6.4.5.4](https://avnu.org/resource/milan-specification/) |
 
 ## ACMP binding saved before its response
 

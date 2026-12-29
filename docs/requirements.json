@@ -241,7 +241,7 @@
   },
   {
     "id": "ACMP-15",
-    "text": "In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the next expiry serves the rest.",
+    "text": "In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. After a call that left due timers, the interface's next call holds each probe that finds the owed set full instead of losing it.",
     "clauses": [
       {
         "text": "Local expiry contract",
