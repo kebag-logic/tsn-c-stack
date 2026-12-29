@@ -8732,8 +8732,8 @@
     "new": "\t\tif (i != 0u && record[i] != s->saved[i]) {",
     "kills": [
       {
-        "test": "AcmpCore.P6EachOctetOfTheRecordIsCompared",
-        "needle": "P6 a saved record that differs in one octet alone is saved again"
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
       }
     ]
   },
@@ -8744,8 +8744,8 @@
     "new": "\t\tif (i != 1u && record[i] != s->saved[i]) {",
     "kills": [
       {
-        "test": "AcmpCore.P6EachOctetOfTheRecordIsCompared",
-        "needle": "P6 a saved record that differs in one octet alone is saved again"
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
       }
     ]
   },
@@ -8756,8 +8756,8 @@
     "new": "\t\tif (i != 19u && record[i] != s->saved[i]) {",
     "kills": [
       {
-        "test": "AcmpCore.P6EachOctetOfTheRecordIsCompared",
-        "needle": "P6 a saved record that differs in one octet alone is saved again"
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
       }
     ]
   },
@@ -8768,8 +8768,48 @@
     "new": "\t\tif (record[i] != s->saved[i] || s->bound) {",
     "kills": [
       {
-        "test": "AcmpCore.P6EachOctetOfTheRecordIsCompared",
-        "needle": "P6 a saved record that differs in no octet is not saved again"
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in no bit is not saved again"
+      }
+    ]
+  },
+  {
+    "name": "record-top-bits-ignored",
+    "path": "src/acmp.c",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (((record[i] ^ s->saved[i]) & 0x7Fu) != 0u) {",
+    "kills": [
+      {
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
+      },
+      {
+        "test": "AcmpCore.P7EachIdBitChangedAloneIsSaved",
+        "needle": "P7 a rebind changing one bit of the IDs alone is saved"
+      }
+    ]
+  },
+  {
+    "name": "record-omit-streaming-wait-bit",
+    "path": "src/acmp.c",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (((record[i] ^ s->saved[i]) & (i == 0u ? 0xFBu : 0xFFu)) != 0u) {",
+    "kills": [
+      {
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
+      }
+    ]
+  },
+  {
+    "name": "record-controller-top-bit-lost",
+    "path": "src/acmp.c",
+    "old": "wire_put_be(payload + 12, s->binding.controller_entity_id, 8);",
+    "new": "wire_put_be(payload + 12, s->binding.controller_entity_id & ~(UINT64_C(1) << 63), 8);",
+    "kills": [
+      {
+        "test": "AcmpCore.P7EachIdBitChangedAloneIsSaved",
+        "needle": "P7 a rebind changing one bit of the IDs alone is saved"
       }
     ]
   },

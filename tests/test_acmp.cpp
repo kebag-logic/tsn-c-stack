@@ -605,23 +605,6 @@ TEST_F(AcmpCore, P4EachIdOctetChangedAloneIsSaved) {
 }
 
 // REQ: ACMP-13
-TEST_F(AcmpCore, P6EachOctetOfTheRecordIsCompared) {
-    bind(0, kTkA, 0x0102u, kCtl1);
-    std::uint8_t latch[spec::BINDING_BYTES] = {};
-    ASSERT_TRUE(acmp_binding_latch(&a, 0, latch));
-    fk.clear();
-    bind(0, kTkA, 0x0102u, kCtl1);
-    EXPECT_EQ(fk.count(Call::PERSIST), 0u) << "P6 a saved record that differs in no octet is not saved again";
-    for (unsigned j = 0; j < spec::BINDING_BYTES; ++j) {
-        a.sinks[0].saved[j] ^= 0x5Au;
-        fk.clear();
-        bind(0, kTkA, 0x0102u, kCtl1);
-        EXPECT_TRUE(fk.count(Call::PERSIST) == 1u && std::memcmp(a.sinks[0].saved, latch, spec::BINDING_BYTES) == 0)
-            << "P6 a saved record that differs in one octet alone is saved again, octet " << j;
-    }
-}
-
-// REQ: ACMP-13
 TEST_F(AcmpCore, P5TheViewCarriesTheBindingsStreamingWait) {
     bind(0, kTkA, 1, kCtl1, true);
     bind(1, kTkA, 1, kCtl1, false);
@@ -1605,6 +1588,51 @@ std::array<std::uint8_t, spec::BINDING_BYTES> payload(std::uint8_t flags, std::u
             static_cast<std::uint8_t>(ctlr >> 40), static_cast<std::uint8_t>(ctlr >> 32),
             static_cast<std::uint8_t>(ctlr >> 24), static_cast<std::uint8_t>(ctlr >> 16),
             static_cast<std::uint8_t>(ctlr >> 8), static_cast<std::uint8_t>(ctlr)};
+}
+
+// REQ: ACMP-13
+TEST_F(AcmpCore, P6EachBitOfTheRecordIsCompared) {
+    const auto record = payload(kRecValid | kRecStarted, 0x0102u, kTkA, kCtl1);
+    for (unsigned bit = 0; bit < 8u * spec::BINDING_BYTES; ++bit) {
+        SetUp();
+        bind(0, kTkA, 0x0102u, kCtl1);
+        ASSERT_EQ(std::memcmp(a.sinks[0].saved, record.data(), record.size()), 0) << "P6 the bind is saved";
+        fk.clear();
+        bind(0, kTkA, 0x0102u, kCtl1);
+        ASSERT_EQ(fk.count(Call::PERSIST), 0u) << "P6 a saved record that differs in no bit is not saved again";
+        a.sinks[0].saved[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        fk.clear();
+        bind(0, kTkA, 0x0102u, kCtl1);
+        EXPECT_TRUE(fk.count(Call::PERSIST) == 1u &&
+                    std::memcmp(a.sinks[0].saved, record.data(), record.size()) == 0)
+            << "P6 a saved record that differs in one bit alone is saved again, octet " << bit / 8u << ", bit "
+            << 7u - bit % 8u;
+    }
+}
+
+// REQ: ACMP-13
+TEST_F(AcmpCore, P7EachIdBitChangedAloneIsSaved) {
+    for (unsigned bit = 0; bit < 144u; ++bit) {
+        SetUp();
+        bind(0, kTkA, 0x0001u, kCtl1);
+        std::uint16_t uid = 0x0001u;
+        std::uint64_t talker = kTkA;
+        std::uint64_t controller = kCtl1;
+        if (bit < 16u) {
+            uid = static_cast<std::uint16_t>(uid ^ (0x8000u >> bit));
+        } else if (bit < 80u) {
+            talker ^= std::uint64_t{1} << (79u - bit);
+        } else {
+            controller ^= std::uint64_t{1} << (143u - bit);
+        }
+        fk.clear();
+        bind(0, talker, uid, controller);
+        const auto record = payload(kRecValid | kRecStarted, uid, talker, controller);
+        EXPECT_TRUE(fk.count(Call::PERSIST) == 1u &&
+                    std::memcmp(a.sinks[0].saved, record.data(), record.size()) == 0)
+            << "P7 a rebind changing one bit of the IDs alone is saved, octet " << 2u + bit / 8u << ", bit "
+            << 7u - bit % 8u;
+    }
 }
 
 // REQ: ACMP-07
