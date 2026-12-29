@@ -48,7 +48,7 @@ Both Linux and bare-metal RV32 are required.
 
 | ID | Required behavior | Clause |
 |---|---|---|
-| ACMP-14 | Before each new frame, after publication, persist each marked sink whose saved binding record moved, so a BIND_RX's or UNBIND_RX's changed binding is persisted before its response is offered; at entry completion persist what remains. | [Milan v1.2 5.5.3.5.3 and 5.5.3.5.5](https://avnu.org/resource/milan-specification/); [Local persistence contract](PORTING.md#acmp-callbacks-and-public-fields) |
+| ACMP-14 | Before each new frame, after publication, persist each sink whose saved binding record moved, comparing only the sinks an entry marked for it, so a BIND_RX's or UNBIND_RX's changed binding is persisted before its response is offered; at entry completion persist what remains. | [Milan v1.2 5.5.3.5.3 and 5.5.3.5.5](https://avnu.org/resource/milan-specification/); [Local persistence contract](PORTING.md#acmp-callbacks-and-public-fields) |
 
 ## ACMP changed-sink walk
 

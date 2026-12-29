@@ -1026,8 +1026,8 @@
   {
     "name": "acmp-unbind-keeps-srp",
     "path": "src/acmp.c",
-    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tif (s->state == ACMP_SETTLED_NO_RSV || s->state == ACMP_SETTLED_RSV_OK) {\n\t\tsrp_stop(a, k);\n\t}\n\tdisc_stop(s);\n\ts->bound = false;",
-    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tdisc_stop(s);\n\ts->bound = false;",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tif (s->state == ACMP_SETTLED_NO_RSV || s->state == ACMP_SETTLED_RSV_OK) {\n\t\tsrp_stop(a, k);\n\t}\n\tdisc_stop(s);\n\ts->bound = false;",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tdisc_stop(s);\n\ts->bound = false;",
     "kills": [
       {
         "test": "AcmpCore.A3UnbindInEveryState",
@@ -1042,8 +1042,8 @@
   {
     "name": "acmp-unbind-srp-after-response",
     "path": "src/acmp.c",
-    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tif (s->state == ACMP_SETTLED_NO_RSV || s->state == ACMP_SETTLED_RSV_OK) {\n\t\tsrp_stop(a, k);\n\t}\n\tdisc_stop(s);\n\ts->bound = false;\n\tmemset(&s->binding, 0, sizeof s->binding);\n\ts->started = false;\n\ts->probing = ACMP_PROBING_DISABLED;\n\ts->acmp_status = ACMP_STATUS_SUCCESS;\n\tsm_stop(s);\n\tstruct pdu r = echo(cmd, ACMP_STATUS_SUCCESS);             // Milan v1.2 Table 5.36\n\tr.talker = 0u;\n\tr.talker_uid = 0u;\n\trespond(a, interface, &r, k + 1u);\n\ts->state = ACMP_UNBOUND;\n",
-    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tbool settled = s->state == ACMP_SETTLED_NO_RSV || s->state == ACMP_SETTLED_RSV_OK;\n\tdisc_stop(s);\n\ts->bound = false;\n\tmemset(&s->binding, 0, sizeof s->binding);\n\ts->started = false;\n\ts->probing = ACMP_PROBING_DISABLED;\n\ts->acmp_status = ACMP_STATUS_SUCCESS;\n\tsm_stop(s);\n\tstruct pdu r = echo(cmd, ACMP_STATUS_SUCCESS);\n\tr.talker = 0u;\n\tr.talker_uid = 0u;\n\trespond(a, interface, &r, k + 1u);\n\tif (settled) {\n\t\tsrp_stop(a, k);\n\t}\n\ts->state = ACMP_UNBOUND;\n",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tif (s->state == ACMP_SETTLED_NO_RSV || s->state == ACMP_SETTLED_RSV_OK) {\n\t\tsrp_stop(a, k);\n\t}\n\tdisc_stop(s);\n\ts->bound = false;\n\tmemset(&s->binding, 0, sizeof s->binding);\n\ts->started = false;\n\ts->probing = ACMP_PROBING_DISABLED;\n\ts->acmp_status = ACMP_STATUS_SUCCESS;\n\tsm_stop(s);\n\tstruct pdu r = echo(cmd, ACMP_STATUS_SUCCESS);             // Milan v1.2 Table 5.36\n\tr.talker = 0u;\n\tr.talker_uid = 0u;\n\trespond(a, interface, &r, k + 1u);\n\ts->state = ACMP_UNBOUND;\n",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tbool settled = s->state == ACMP_SETTLED_NO_RSV || s->state == ACMP_SETTLED_RSV_OK;\n\tdisc_stop(s);\n\ts->bound = false;\n\tmemset(&s->binding, 0, sizeof s->binding);\n\ts->started = false;\n\ts->probing = ACMP_PROBING_DISABLED;\n\ts->acmp_status = ACMP_STATUS_SUCCESS;\n\tsm_stop(s);\n\tstruct pdu r = echo(cmd, ACMP_STATUS_SUCCESS);\n\tr.talker = 0u;\n\tr.talker_uid = 0u;\n\trespond(a, interface, &r, k + 1u);\n\tif (settled) {\n\t\tsrp_stop(a, k);\n\t}\n\ts->state = ACMP_UNBOUND;\n",
     "kills": [
       {
         "test": "AcmpCore.A3UnbindInEveryState",
@@ -7915,7 +7915,7 @@
   {
     "name": "walk-bind-unmarked",
     "path": "src/acmp.c",
-    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tbool sw",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tbool sw",
     "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tbool sw",
     "kills": [
       {
@@ -7949,7 +7949,7 @@
   {
     "name": "walk-unbind-unmarked",
     "path": "src/acmp.c",
-    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tif (s->state",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tif (s->state",
     "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (s->state",
     "kills": [
       {
@@ -8219,7 +8219,7 @@
   {
     "name": "walk-started-unmarked",
     "path": "src/acmp.c",
-    "old": "\tmark(a, sink);\n\ta->sinks[sink].started = started;",
+    "old": "\tmark_record(a, sink);\n\ta->sinks[sink].started = started;",
     "new": "\ta->sinks[sink].started = started;",
     "kills": [
       {
@@ -8443,8 +8443,8 @@
   {
     "name": "walk-bind-second-word-unmarked",
     "path": "src/acmp.c",
-    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tbool sw",
-    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (k < 32u) {\n\t\tmark(a, k);\n\t}\n\tbool sw",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tbool sw",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (k < 32u) {\n\t\tmark_record(a, k);\n\t}\n\tbool sw",
     "kills": [
       {
         "test": "AcmpWalk.ThirtyThreeSinksMatchTheFullWalk",
@@ -8459,8 +8459,8 @@
   {
     "name": "walk-unbind-second-word-unmarked",
     "path": "src/acmp.c",
-    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tif (s->state",
-    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (k < 32u) {\n\t\tmark(a, k);\n\t}\n\tif (s->state",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tif (s->state",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (k < 32u) {\n\t\tmark_record(a, k);\n\t}\n\tif (s->state",
     "kills": [
       {
         "test": "AcmpWalk.ThirtyThreeSinksMatchTheFullWalk",
@@ -8810,6 +8810,11 @@
       {
         "test": "AcmpCore.P7EachIdBitChangedAloneIsSaved",
         "needle": "P7 a rebind changing one bit of the IDs alone is saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
       }
     ]
   },
@@ -8858,6 +8863,420 @@
     ],
     "original_tests": [
       "AcmpCore.P5TheViewCarriesTheBindingsStreamingWait"
+    ]
+  },
+  {
+    "name": "record-mark-lost-at-bind",
+    "path": "src/acmp.c",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tbool sw",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tbool sw",
+    "kills": [
+      {
+        "test": "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+        "needle": "a new binding is saved before its BIND_RX_RESPONSE is offered"
+      },
+      {
+        "test": "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+        "needle": "an updated binding is saved before its response is offered"
+      },
+      {
+        "test": "AcmpDebug.EveryChangeOfARecordIsMarked",
+        "needle": "a new binding is marked for its save",
+        "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpDebug.EveryChangeOfARecordIsMarked",
+        "needle": "an updated binding is marked for its save",
+        "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpDebug.EveryChangeOfARecordIsMarked",
+        "needle": "a binding to another source is marked for its save",
+        "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+      "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+      "AcmpDebug.EveryChangeOfARecordIsMarked",
+      "AcmpDebug.EveryChangeOfARecordIsMarked",
+      "AcmpDebug.EveryChangeOfARecordIsMarked",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-lost-at-unbind",
+    "path": "src/acmp.c",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tif (s->state",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark(a, k);\n\tif (s->state",
+    "kills": [
+      {
+        "test": "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+        "needle": "a cleared binding is saved before its UNBIND_RX_RESPONSE is offered"
+      },
+      {
+        "test": "AcmpDebug.EveryChangeOfARecordIsMarked",
+        "needle": "a cleared binding is marked for its save",
+        "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
+      "AcmpDebug.EveryChangeOfARecordIsMarked",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-lost-at-started",
+    "path": "src/acmp.c",
+    "old": "\tmark_record(a, sink);\n\ta->sinks[sink].started = started;",
+    "new": "\tmark(a, sink);\n\ta->sinks[sink].started = started;",
+    "kills": [
+      {
+        "test": "AcmpDebug.EveryChangeOfARecordIsMarked",
+        "needle": "a stopped stream is marked for its save",
+        "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpDebug.EveryChangeOfARecordIsMarked",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-on-every-change",
+    "path": "src/acmp.c",
+    "old": "\ta->dirty_if |= 1u << a->sinks[k].interface;\n}",
+    "new": "\ta->dirty_if |= 1u << a->sinks[k].interface;\n\ta->unsaved[k / 32u] |= 1u << (k % 32u);\n}",
+    "kills": [
+      {
+        "test": "AcmpCore.P8OnlyAChangedRecordIsMarkedForItsSave",
+        "needle": "an expiry changes no record, so it marks none to compare"
+      },
+      {
+        "test": "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink",
+        "needle": "S5 a spoiled record is saved by no call for another sink",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpCore.P8OnlyAChangedRecordIsMarkedForItsSave",
+      "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink"
+    ]
+  },
+  {
+    "name": "record-mark-in-the-first-word",
+    "path": "src/acmp.c",
+    "old": "\ta->unsaved[k / 32u] |= 1u << (k % 32u);",
+    "new": "\ta->unsaved[0] |= 1u << (k % 32u);",
+    "kills": [
+      {
+        "test": "AcmpWalk.ThirtyThreeSinksMatchTheFullWalk",
+        "needle": "the changed-sink walk makes the full walk's calls",
+        "arm": "acmp_walk"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpWalk.ThirtyThreeSinksMatchTheFullWalk",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-kept",
+    "path": "src/acmp.c",
+    "old": "\t\ta->unsaved[w] = 0u;\n",
+    "new": "",
+    "kills": [
+      {
+        "test": "AcmpWalk.OneSinkMatchesTheFullWalk",
+        "needle": "a completed entry leaves no record unsaved",
+        "arm": "acmp_walk"
+      },
+      {
+        "test": "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink",
+        "needle": "S5 a spoiled record is saved by no call for another sink",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpWalk.OneSinkMatchesTheFullWalk",
+      "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink"
+    ]
+  },
+  {
+    "name": "record-check-removed",
+    "path": "src/acmp.c",
+    "old": "\t\tassert(!record_moved(&a->sinks[k]) && \"each change of a binding record is marked\");\n",
+    "new": "\t\tassert(a != NULL);\n",
+    "kills": [
+      {
+        "test": "AcmpDebug.AnUnmarkedChangeStopsTheBuild",
+        "needle": "an unmarked change stops at the next completed entry",
+        "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpDebug.AnUnmarkedChangeStopsTheBuild",
+        "needle": "an unmarked change stops before the next frame is offered",
+        "arm": "acmp_debug"
+      }
+    ],
+    "original_tests": [
+      "AcmpDebug.AnUnmarkedChangeStopsTheBuild",
+      "AcmpDebug.AnUnmarkedChangeStopsTheBuild"
+    ]
+  },
+  {
+    "name": "record-check-only-at-the-frame",
+    "path": "src/acmp.c",
+    "old": "\tadmit(a);\n\tpersist(a);\n",
+    "new": "\tadmit(a);\n",
+    "kills": [
+      {
+        "test": "AcmpDebug.AnUnmarkedChangeStopsTheBuild",
+        "needle": "an unmarked change stops at the next completed entry",
+        "arm": "acmp_debug"
+      }
+    ],
+    "original_tests": [
+      "AcmpDebug.AnUnmarkedChangeStopsTheBuild"
+    ]
+  },
+  {
+    "name": "record-mark-lost-on-another-interface-at-bind",
+    "path": "src/acmp.c",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tbool sw",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (interface == s->interface) {\n\t\tmark_record(a, k);\n\t} else {\n\t\tmark(a, k);\n\t}\n\tbool sw",
+    "kills": [
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "a new binding is saved once, for its sink, before its response, whatever interface it arrives on",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "S1 an updated binding is saved once, for its sink",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-lost-on-another-interface-at-unbind",
+    "path": "src/acmp.c",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tif (s->state",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (interface == s->interface) {\n\t\tmark_record(a, k);\n\t} else {\n\t\tmark(a, k);\n\t}\n\tif (s->state",
+    "kills": [
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "a cleared binding is saved once, for its sink, before its response, whatever interface it arrives on",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-in-two-words",
+    "path": "src/acmp.c",
+    "old": "\ta->unsaved[k / 32u] |= 1u << (k % 32u);",
+    "new": "\ta->unsaved[(k / 32u) & 1u] |= 1u << (k % 32u);",
+    "kills": [
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "a new binding is saved once, for its sink, before its response, whatever interface it arrives on",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-at-a-delay-expiry",
+    "path": "src/acmp.c",
+    "old": "\tsm_stop(s);\n\tif (kind == ACMP_TIMER_DELAY) {",
+    "new": "\tsm_stop(s);\n\tif (kind == ACMP_TIMER_DELAY) {\n\t\tmark_record(a, k);",
+    "kills": [
+      {
+        "test": "AcmpSaved.AnExpiryDoesNotCompareTheRecordsOfTheSinksItSendsFor",
+        "needle": "S2 eight delayed probes, four in each call, do not compare their own sinks' records",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink",
+        "needle": "S5 a spoiled record is saved by no call for another sink",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.AnExpiryDoesNotCompareTheRecordsOfTheSinksItSendsFor",
+      "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink"
+    ]
+  },
+  {
+    "name": "record-mark-cleared-at-completion-only",
+    "path": "src/acmp.c",
+    "old": "\tpublish(a);\n\tpersist(a);\n",
+    "new": "\tpublish(a);\n\tuint32_t kept[ACMP_DIRTY_WORDS];\n\tmemcpy(kept, a->unsaved, sizeof kept);\n\tpersist(a);\n\tmemcpy(a->unsaved, kept, sizeof kept);\n",
+    "kills": [
+      {
+        "test": "AcmpSaved.ABindDoesNotCompareItsRecordAgainAfterItsResponse",
+        "needle": "S3 the probe and the completion do not compare the record again",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink",
+        "needle": "S5 a spoiled record is saved by no call for another sink",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.ABindDoesNotCompareItsRecordAgainAfterItsResponse",
+      "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink"
+    ]
+  },
+  {
+    "name": "record-check-of-marked-sinks-only",
+    "path": "src/acmp.c",
+    "old": "\t\tassert(!record_moved(&a->sinks[k]) &&",
+    "new": "\t\tassert((((a->dirty[k / 32u] >> (k % 32u)) & 1u) == 0u || !record_moved(&a->sinks[k])) &&",
+    "kills": [
+      {
+        "test": "AcmpDebug.AnUnmarkedChangeStopsTheBuild",
+        "needle": "an unmarked change stops at the next completed entry",
+        "arm": "acmp_debug"
+      }
+    ],
+    "original_tests": [
+      "AcmpDebug.AnUnmarkedChangeStopsTheBuild"
+    ]
+  },
+  {
+    "name": "record-saves-in-two-words",
+    "path": "src/acmp.c",
+    "old": "w < ACMP_DIRTY_WORDS; ++w) {\n\t\tuint32_t bits = a->unsaved[w];",
+    "new": "w < ACMP_DIRTY_WORDS && w < 2u; ++w) {\n\t\tuint32_t bits = a->unsaved[w];",
+    "kills": [
+      {
+        "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+        "needle": "S1 a new binding is saved once, for its sink",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-check-stops-at-sink-31",
+    "path": "src/acmp.c",
+    "old": "k < a->cfg.n_sinks; ++k) {\n\t\tassert(",
+    "new": "k < a->cfg.n_sinks && k < 32u; ++k) {\n\t\tassert(",
+    "kills": [
+      {
+        "test": "AcmpDebug.TheCheckReachesTheLastSink",
+        "needle": "an unmarked change of the last sink stops at the next completed entry",
+        "arm": "acmp_debug"
+      }
+    ],
+    "original_tests": [
+      "AcmpDebug.TheCheckReachesTheLastSink"
+    ]
+  },
+  {
+    "name": "record-mark-lost-for-another-talker-on-another-interface",
+    "path": "src/acmp.c",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tbool sw",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (s->bound && interface != s->interface && cmd->talker != s->binding.talker_entity_id) {\n\t\tmark(a, k);\n\t} else {\n\t\tmark_record(a, k);\n\t}\n\tbool sw",
+    "kills": [
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-lost-at-started-past-two-words",
+    "path": "src/acmp.c",
+    "old": "\tmark_record(a, sink);\n\ta->sinks[sink].started = started;",
+    "new": "\tif (sink < 64u) {\n\t\tmark_record(a, sink);\n\t} else {\n\t\tmark(a, sink);\n\t}\n\ta->sinks[sink].started = started;",
+    "kills": [
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-saved-copy-is-not-the-record",
+    "path": "src/acmp.c",
+    "old": "\t\trecord_of(s, s->saved);\n\t\tp_persist(a, k);",
+    "new": "\t\trecord_of(s, s->saved);\n\t\ts->saved[1] = s->bound;\n\t\tp_persist(a, k);",
+    "kills": [
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 an unchanged record is never saved",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {

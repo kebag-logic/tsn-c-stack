@@ -430,6 +430,8 @@ struct acmp {
 	// REQ: ACMP-13
 	uint32_t dirty[ACMP_DIRTY_WORDS];
 	uint32_t dirty_if;
+	// REQ: ACMP-13, ACMP-14
+	uint32_t unsaved[ACMP_DIRTY_WORDS];
 	struct acmp_owed owed[ACMP_OWED_MAX];
 	unsigned owed_head;
 	unsigned owed_count;

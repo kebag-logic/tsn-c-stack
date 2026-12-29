@@ -28,6 +28,9 @@
 
 #include "acmp.h"
 
+#ifndef NDEBUG
+#include <assert.h>
+#endif
 #include <string.h>
 
 #include "wire.h"
@@ -213,6 +216,13 @@ static void mark(struct acmp *a, unsigned k)
 	a->dirty_if |= 1u << a->sinks[k].interface;
 }
 
+// REQ: ACMP-13, ACMP-14
+static void mark_record(struct acmp *a, unsigned k)
+{
+	mark(a, k);
+	a->unsaved[k / 32u] |= 1u << (k % 32u);
+}
+
 // REQ: ACMP-10, ACMP-13
 static void publish(struct acmp *a)
 {
@@ -277,18 +287,31 @@ static void save(struct acmp *a, unsigned k)
 }
 
 // REQ: ACMP-13, ACMP-14
+static void check_saved(const struct acmp *a)
+{
+#ifndef NDEBUG
+	for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
+		assert(!record_moved(&a->sinks[k]) && "each change of a binding record is marked");
+	}
+#else
+	(void)a;
+#endif
+}
+
+// REQ: ACMP-13, ACMP-14
 // Milan v1.2 5.5.3.5.3 and 5.5.3.5.5
 static void persist(struct acmp *a)
 {
-	uint32_t bits = 0u;
-	for (unsigned k = 0; k < a->cfg.n_sinks; ++k, bits >>= 1) {
-		if (k % 32u == 0u) {
-			bits = a->dirty[k / 32u];
-		}
-		if ((bits & 1u) != 0u) {
-			save(a, k);
+	for (unsigned w = 0; w < ACMP_DIRTY_WORDS; ++w) {
+		uint32_t bits = a->unsaved[w];
+		a->unsaved[w] = 0u;
+		for (unsigned k = 32u * w; bits != 0u; ++k, bits >>= 1) {
+			if ((bits & 1u) != 0u) {
+				save(a, k);
+			}
 		}
 	}
+	check_saved(a);
 }
 
 
@@ -577,6 +600,7 @@ static void finish(struct acmp *a)
 	publish(a);
 	rearm(a);
 	admit(a);
+	persist(a);
 	uint32_t bits = 0u;
 	for (unsigned k = 0; k < a->cfg.n_sinks; ++k, bits >>= 1) {
 		if (k % 32u == 0u) {
@@ -585,7 +609,6 @@ static void finish(struct acmp *a)
 		if ((bits & 1u) == 0u) {
 			continue;
 		}
-		save(a, k);
 		struct acmp_sink *s = &a->sinks[k];
 		if (s->change_owed == 0u && view_moved(s, &s->reported)) {
 			view_of(s, &s->reported);
@@ -929,7 +952,7 @@ static void bind_response(struct acmp *a, unsigned interface, unsigned k, const 
 static void bind(struct acmp *a, unsigned interface, unsigned k, const struct pdu *cmd)
 {
 	struct acmp_sink *s = &a->sinks[k];
-	mark(a, k);
+	mark_record(a, k);
 	bool sw = (cmd->flags & ACMP_FLAG_STREAMING_WAIT) != 0u;
 	if (s->bound && cmd->talker == s->binding.talker_entity_id && cmd->talker_uid == s->binding.talker_unique_id) {
 
@@ -965,7 +988,7 @@ static void bind(struct acmp *a, unsigned interface, unsigned k, const struct pd
 static void unbind(struct acmp *a, unsigned interface, unsigned k, const struct pdu *cmd)
 {
 	struct acmp_sink *s = &a->sinks[k];
-	mark(a, k);
+	mark_record(a, k);
 	if (s->state == ACMP_SETTLED_NO_RSV || s->state == ACMP_SETTLED_RSV_OK) {
 		srp_stop(a, k);
 	}
@@ -1337,7 +1360,7 @@ bool acmp_set_started(struct acmp *a, unsigned sink, bool started)
 	if (sink >= a->cfg.n_sinks || !a->sinks[sink].bound) {
 		return false;
 	}
-	mark(a, sink);
+	mark_record(a, sink);
 	a->sinks[sink].started = started;
 	finish(a);
 	return true;
