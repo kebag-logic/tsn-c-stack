@@ -271,7 +271,7 @@ static bool decode(struct maap *m, const uint8_t *f, size_t len)
 	    (f[15] & 0xf0u) != 0u || (f[15] & 0x0fu) < MAAP_MSG_PROBE || (f[15] & 0x0fu) > MAAP_MSG_ANNOUNCE ||
 	    (wire_be16(f + 16) & 0x7ffu) < 16u || (wire_be16(f + 16) & 0x7ffu) > len - 26u ||
 	    ((f[16] >> 3) <= 1u && (wire_be16(f + 16) & 0x7ffu) != 16u) ||
-	    mac_at(f + 6) == 0u || (f[6] & 1u) != 0u) {
+	    (f[6] & 1u) != 0u) {
 		return false;
 	}
 	uint64_t dst = mac_at(f);
