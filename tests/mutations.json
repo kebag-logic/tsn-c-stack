@@ -8888,6 +8888,11 @@
         "test": "AcmpDebug.EveryChangeOfARecordIsMarked",
         "needle": "a binding to another source is marked for its save",
         "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
@@ -8895,7 +8900,8 @@
       "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
       "AcmpDebug.EveryChangeOfARecordIsMarked",
       "AcmpDebug.EveryChangeOfARecordIsMarked",
-      "AcmpDebug.EveryChangeOfARecordIsMarked"
+      "AcmpDebug.EveryChangeOfARecordIsMarked",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -8912,11 +8918,17 @@
         "test": "AcmpDebug.EveryChangeOfARecordIsMarked",
         "needle": "a cleared binding is marked for its save",
         "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
       "AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse",
-      "AcmpDebug.EveryChangeOfARecordIsMarked"
+      "AcmpDebug.EveryChangeOfARecordIsMarked",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -8929,10 +8941,16 @@
         "test": "AcmpDebug.EveryChangeOfARecordIsMarked",
         "needle": "a stopped stream is marked for its save",
         "arm": "acmp_debug"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpDebug.EveryChangeOfARecordIsMarked"
+      "AcmpDebug.EveryChangeOfARecordIsMarked",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -8944,10 +8962,16 @@
       {
         "test": "AcmpCore.P8OnlyAChangedRecordIsMarkedForItsSave",
         "needle": "an expiry changes no record, so it marks none to compare"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a record that did not change is neither compared nor saved",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpCore.P8OnlyAChangedRecordIsMarkedForItsSave"
+      "AcmpCore.P8OnlyAChangedRecordIsMarkedForItsSave",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -8960,10 +8984,16 @@
         "test": "AcmpWalk.ThirtyThreeSinksMatchTheFullWalk",
         "needle": "the changed-sink walk makes the full walk's calls",
         "arm": "acmp_walk"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpWalk.ThirtyThreeSinksMatchTheFullWalk"
+      "AcmpWalk.ThirtyThreeSinksMatchTheFullWalk",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -8976,10 +9006,16 @@
         "test": "AcmpWalk.OneSinkMatchesTheFullWalk",
         "needle": "a completed entry leaves no record unsaved",
         "arm": "acmp_walk"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a record that did not change is neither compared nor saved",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpWalk.OneSinkMatchesTheFullWalk"
+      "AcmpWalk.OneSinkMatchesTheFullWalk",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -9035,11 +9071,17 @@
         "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
         "needle": "S1 an updated binding is saved once, for its sink",
         "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
       "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
-      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface"
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -9052,10 +9094,16 @@
         "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
         "needle": "a cleared binding is saved once, for its sink, before its response, whatever interface it arrives on",
         "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface"
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -9068,10 +9116,16 @@
         "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
         "needle": "a new binding is saved once, for its sink, before its response, whatever interface it arrives on",
         "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface"
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -9081,13 +9135,19 @@
     "new": "\tsm_stop(s);\n\tif (kind == ACMP_TIMER_DELAY) {\n\t\tmark_record(a, k);",
     "kills": [
       {
-        "test": "AcmpSaved.AnExpiryThatSendsComparesNoRecord",
-        "needle": "S2 eight delayed probes compare no record",
+        "test": "AcmpSaved.AnExpiryDoesNotCompareTheRecordsOfTheSinksItSendsFor",
+        "needle": "S2 eight delayed probes, four in each call, do not compare their own sinks' records",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a record that did not change is neither compared nor saved",
         "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpSaved.AnExpiryThatSendsComparesNoRecord"
+      "AcmpSaved.AnExpiryDoesNotCompareTheRecordsOfTheSinksItSendsFor",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -9097,13 +9157,19 @@
     "new": "\tpublish(a);\n\tuint32_t kept[ACMP_DIRTY_WORDS];\n\tmemcpy(kept, a->unsaved, sizeof kept);\n\tpersist(a);\n\tmemcpy(a->unsaved, kept, sizeof kept);\n",
     "kills": [
       {
-        "test": "AcmpSaved.ABindThatProbesComparesItsRecordOnce",
-        "needle": "S3 the response, the probe and the completion compare the record once",
+        "test": "AcmpSaved.ABindDoesNotCompareItsRecordAgainAfterItsResponse",
+        "needle": "S3 the probe and the completion do not compare the record again",
+        "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a record that did not change is neither compared nor saved",
         "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpSaved.ABindThatProbesComparesItsRecordOnce"
+      "AcmpSaved.ABindDoesNotCompareItsRecordAgainAfterItsResponse",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -9132,10 +9198,16 @@
         "test": "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
         "needle": "S1 a new binding is saved once, for its sink",
         "arm": "acmp_saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
       }
     ],
     "original_tests": [
-      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface"
+      "AcmpSaved.EachSinksBindingIsSavedFromEitherInterface",
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
@@ -9152,6 +9224,38 @@
     ],
     "original_tests": [
       "AcmpDebug.TheCheckReachesTheLastSink"
+    ]
+  },
+  {
+    "name": "record-mark-lost-for-another-talker-on-another-interface",
+    "path": "src/acmp.c",
+    "old": "\tstruct acmp_sink *s = &a->sinks[k];\n\tmark_record(a, k);\n\tbool sw",
+    "new": "\tstruct acmp_sink *s = &a->sinks[k];\n\tif (s->bound && interface != s->interface && cmd->talker != s->binding.talker_entity_id) {\n\t\tmark(a, k);\n\t} else {\n\t\tmark_record(a, k);\n\t}\n\tbool sw",
+    "kills": [
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-mark-lost-at-started-past-two-words",
+    "path": "src/acmp.c",
+    "old": "\tmark_record(a, sink);\n\ta->sinks[sink].started = started;",
+    "new": "\tif (sink < 64u) {\n\t\tmark_record(a, sink);\n\t} else {\n\t\tmark(a, sink);\n\t}\n\ta->sinks[sink].started = started;",
+    "kills": [
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
     ]
   },
   {
