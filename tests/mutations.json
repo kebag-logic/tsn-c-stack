@@ -8623,8 +8623,8 @@
   {
     "name": "record-omit-talker-top-octet",
     "path": "src/acmp.c",
-    "old": "(p[4] ^ (th >> 24))",
-    "new": "0u",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i != 4u && record[i] != s->saved[i]) {",
     "kills": [
       {
         "test": "AcmpCore.P1RebindChangingOnlyTheTalkerTopOctetIsSaved",
@@ -8638,8 +8638,8 @@
   {
     "name": "record-omit-controller-top-octet",
     "path": "src/acmp.c",
-    "old": "(p[12] ^ (ch >> 24))",
-    "new": "0u",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i != 12u && record[i] != s->saved[i]) {",
     "kills": [
       {
         "test": "AcmpCore.P2RebindChangingOnlyTheControllerTopOctetIsSaved",
@@ -8653,8 +8653,8 @@
   {
     "name": "record-omit-unique-high-octet",
     "path": "src/acmp.c",
-    "old": "(uint32_t)(p[2] ^ (unique >> 8))",
-    "new": "0u",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i != 2u && record[i] != s->saved[i]) {",
     "kills": [
       {
         "test": "AcmpCore.P3RebindChangingOnlyTheUniqueIdHighOctetIsSaved",
@@ -8668,8 +8668,8 @@
   {
     "name": "record-drop-unique",
     "path": "src/acmp.c",
-    "old": "uint16_t unique = b ? s->binding.talker_unique_id : 0u;",
-    "new": "uint16_t unique = wire_be16(p + 2);",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i != 2u && i != 3u && record[i] != s->saved[i]) {",
     "kills": [
       {
         "test": "AcmpCore.P3RebindChangingOnlyTheUniqueIdHighOctetIsSaved",
@@ -8683,8 +8683,8 @@
   {
     "name": "record-drop-talker",
     "path": "src/acmp.c",
-    "old": "uint64_t talker = b ? s->binding.talker_entity_id : 0u;",
-    "new": "uint64_t talker = wire_be64(p + 4);",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif ((i < 4u || i > 11u) && record[i] != s->saved[i]) {",
     "kills": [
       {
         "test": "AcmpCore.P1RebindChangingOnlyTheTalkerTopOctetIsSaved",
@@ -8698,8 +8698,8 @@
   {
     "name": "record-drop-controller",
     "path": "src/acmp.c",
-    "old": "uint64_t controller = b ? s->binding.controller_entity_id : 0u;",
-    "new": "uint64_t controller = wire_be64(p + 12);",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i < 12u && record[i] != s->saved[i]) {",
     "kills": [
       {
         "test": "AcmpCore.P2RebindChangingOnlyTheControllerTopOctetIsSaved",
@@ -8713,8 +8713,8 @@
   {
     "name": "record-omit-talker-low-octet",
     "path": "src/acmp.c",
-    "old": "(p[11] ^ (tl & 0xFFu))",
-    "new": "0u",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i != 11u && record[i] != s->saved[i]) {",
     "kills": [
       {
         "test": "AcmpCore.P4EachIdOctetChangedAloneIsSaved",
@@ -8723,6 +8723,94 @@
     ],
     "original_tests": [
       "AcmpCore.P4EachIdOctetChangedAloneIsSaved"
+    ]
+  },
+  {
+    "name": "record-omit-flags-octet",
+    "path": "src/acmp.c",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i != 0u && record[i] != s->saved[i]) {",
+    "kills": [
+      {
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
+      }
+    ]
+  },
+  {
+    "name": "record-omit-reserved-octet",
+    "path": "src/acmp.c",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i != 1u && record[i] != s->saved[i]) {",
+    "kills": [
+      {
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
+      }
+    ]
+  },
+  {
+    "name": "record-omit-last-octet",
+    "path": "src/acmp.c",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (i != 19u && record[i] != s->saved[i]) {",
+    "kills": [
+      {
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
+      }
+    ]
+  },
+  {
+    "name": "record-always-moved",
+    "path": "src/acmp.c",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (record[i] != s->saved[i] || s->bound) {",
+    "kills": [
+      {
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in no bit is not saved again"
+      }
+    ]
+  },
+  {
+    "name": "record-top-bits-ignored",
+    "path": "src/acmp.c",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (((record[i] ^ s->saved[i]) & 0x7Fu) != 0u) {",
+    "kills": [
+      {
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
+      },
+      {
+        "test": "AcmpCore.P7EachIdBitChangedAloneIsSaved",
+        "needle": "P7 a rebind changing one bit of the IDs alone is saved"
+      }
+    ]
+  },
+  {
+    "name": "record-omit-streaming-wait-bit",
+    "path": "src/acmp.c",
+    "old": "\t\tif (record[i] != s->saved[i]) {",
+    "new": "\t\tif (((record[i] ^ s->saved[i]) & (i == 0u ? 0xFBu : 0xFFu)) != 0u) {",
+    "kills": [
+      {
+        "test": "AcmpCore.P6EachBitOfTheRecordIsCompared",
+        "needle": "P6 a saved record that differs in one bit alone is saved again"
+      }
+    ]
+  },
+  {
+    "name": "record-controller-top-bit-lost",
+    "path": "src/acmp.c",
+    "old": "wire_put_be(payload + 12, s->binding.controller_entity_id, 8);",
+    "new": "wire_put_be(payload + 12, s->binding.controller_entity_id & ~(UINT64_C(1) << 63), 8);",
+    "kills": [
+      {
+        "test": "AcmpCore.P7EachIdBitChangedAloneIsSaved",
+        "needle": "P7 a rebind changing one bit of the IDs alone is saved"
+      }
     ]
   },
   {
