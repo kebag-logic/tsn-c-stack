@@ -250,7 +250,7 @@ or placed in the owed queue. It also publishes first in `finish`, before timers,
 admission, persistence and change notification. A queued frame was already preceded
 by publication when queued; `acmp_poll` retains the existing ordered retry path.
 After that publication, and before the frame is offered or queued, the core calls `env->persist` for each
-marked sink whose saved record moved ([ACMP-14](REQUIREMENTS.md#acmp-binding-saved-before-its-response)),
+sink marked in `unsaved` whose saved record moved ([ACMP-14](REQUIREMENTS.md#acmp-binding-saved-before-its-response)),
 so a BIND_RX's or UNBIND_RX's changed binding is persisted before its response
 ([Milan v1.2 5.5.3.5.3 and 5.5.3.5.5](https://avnu.org/resource/milan-specification/)).
 Completion persists what an entry that sends no frame changed.
@@ -345,6 +345,7 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 | `timer_armed`, `timer_at` | Timer state and absolute deadline held by each interface's port. |
 | `dirty` | Bit s of word s / 32 marks sink s changed since the last entry completion; `ACMP_DIRTY_WORDS` words, one at up to 32 sinks. |
 | `dirty_if` | Bit i marks interface i, whose timer the next completion re-arms. |
+| `unsaved` | Bit s of word s / 32 marks sink s whose binding record may have moved since the last persistence; the same word count as `dirty`. |
 | `owed`, `owed_head`, `owed_count` | Bounded output queue, oldest frame index and queued frame count. |
 
 ### ACMP changed-sink walk
@@ -356,8 +357,16 @@ a timer expiry each sink of its interface whose discovery ages or whose connecti
 An accepted `acmp_poll` marks each sink its frame releases and the sink of a probe it sends.
 `acmp_restore_binding` marks its sink and `acmp_restore_rollback` every sink, for the next `acmp_open`.
 A GET_RX_STATE, a refused command and a talker command mark nothing.
-Completion then publishes, admits, persists and reports only the marked sinks, and re-arms only the interfaces of marked sinks and an expired one.
-The publication and persistence before each new frame read the same marks. A sink no entry marked has no change to make, so the calls are those of a walk over every sink.
+Completion then publishes, admits and reports only the marked sinks, and re-arms only the interfaces of marked sinks and an expired one.
+The publication before each new frame reads the same marks. A sink no entry marked has no change to make, so the calls are those of a walk over every sink.
+
+Persistence reads a second mark, `unsaved`, and clears it. It compares only those sinks' records with their saved ones, so an expiry, an ADPDU or a probe response compares none.
+The binding record holds the sink's bound and started levels, STREAMING_WAIT, the talker entity ID and unique ID, and the controller entity ID.
+Three functions of `src/acmp.c` change one of them in an open instance, and each sets both marks with `mark_record`: `bind`, `unbind` and `acmp_set_started`.
+`acmp_restore_binding` and `acmp_restore_rollback` write the saved record themselves and need no `unsaved` mark.
+A new function that changes a field of the record calls `mark_record` before the next frame or completion. Without it the change is never announced to `env->persist`, and a reset loses it.
+A build without `NDEBUG` checks this: after each persistence it compares every sink's record with its saved one and stops on a difference, with the message `each change of a binding record is marked`.
+That check costs one comparison for each sink at each frame and completion, so a release build leaves it out.
 
 ### ACMP counters
 

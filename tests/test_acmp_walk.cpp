@@ -159,6 +159,9 @@ class AcmpWalk : public ::testing::Test {
         for (std::uint32_t& word : full.a.dirty) {
             word = ~0u;
         }
+        for (unsigned k = 0; k < cfg.n_sinks; ++k) {
+            full.a.unsaved[k / 32u] |= 1u << (k % 32u);
+        }
         full.a.dirty_if = ~0u;
     }
 
@@ -340,6 +343,10 @@ class AcmpWalk : public ::testing::Test {
                 << sinks << " sinks";
             for (std::uint32_t word : walked.a.dirty) {
                 ASSERT_EQ(word, 0u) << "a completed entry leaves no sink marked, at step " << n << " of " << sinks
+                                    << " sinks";
+            }
+            for (std::uint32_t word : walked.a.unsaved) {
+                ASSERT_EQ(word, 0u) << "a completed entry leaves no record unsaved, at step " << n << " of " << sinks
                                     << " sinks";
             }
             ASSERT_EQ(walked.a.dirty_if, 0u)

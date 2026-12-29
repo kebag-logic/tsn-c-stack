@@ -3772,3 +3772,17 @@ TEST_F(AcmpCore, A1A3TheBindingIsSavedBeforeItsResponse) {
     EXPECT_TRUE(fk.count(Call::PERSIST) == 0u && fk.count(Call::SEND) == 1u)
         << "A5 a bind that changes nothing saves nothing before its response";
 }
+
+// REQ: ACMP-13
+TEST_F(AcmpCore, P8OnlyAChangedRecordIsMarkedForItsSave) {
+    std::uint32_t marked = ~0u;
+    to_state(0, ACMP_PRB_W_RESP2);
+    fk.hook_kind = Call::TIMER;
+    fk.hook = [&] { marked = a.unsaved[0]; };
+    fire(0);
+    EXPECT_EQ(a.sinks[0].state, ACMP_PRB_W_RETRY) << "P8 the second probe's expiry sends no frame";
+    EXPECT_EQ(marked, 0u) << "P8 an expiry changes no record, so it marks none to compare";
+    fk.pub_hook = [&] { marked = a.unsaved[0]; };
+    rx(command(spec::MSG_UNBIND_RX_COMMAND, 0));
+    EXPECT_EQ(marked, 1u) << "P8 an unbind marks its sink's record alone";
+}
