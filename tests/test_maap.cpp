@@ -249,7 +249,6 @@ TEST(MaapCore, MalformedAndVersionCompatibility) {
              {0, 0x92}, {17, 20}, {6, 7}}}) {
         auto f = pdu(1); f[pair[0]] = static_cast<std::uint8_t>(pair[1]); bad.push_back(f);
     }
-    bad.push_back(pdu(1, kBase, 8, 0));
     for (unsigned length : {15u, 40u}) {
         auto f = pdu(1); f[16] = 56; f[17] = static_cast<std::uint8_t>(length); bad.push_back(f);
     }
@@ -265,6 +264,60 @@ TEST(MaapCore, MalformedAndVersionCompatibility) {
     }
     CoreRig extended; extended.begin(); auto f = pdu(3); f[16] = 56; f[17] = 20;
     extended.receive(f); EXPECT_EQ(extended.core.conflicts, 1u) << "unknown extension ignored";
+}
+
+// IEEE 1722-2016 B.3.6.4; IEEE 1722-2016 Table B.7
+// REQ: MAAP-01, MAAP-03
+TEST(MaapCore, ZeroSourcePeer) {
+    constexpr std::uint64_t kZero = 0;
+    CoreRig announced; announced.acquire();
+    announced.receive(pdu(3, kBase + 4, 8, kZero));
+    EXPECT_EQ(announced.core.discarded, 0u) << "a zero source address is a peer's";
+    EXPECT_EQ(announced.core.conflicts, 1u) << "its ANNOUNCE takes the range from a defender";
+    EXPECT_EQ(announced.core.state, MAAP_PROBE);
+    EXPECT_NE(announced.core.base, kBase) << "the restart draws a new range";
+    EXPECT_FALSE(announced.valid);
+
+    CoreRig defended; defended.begin();
+    defended.receive(pdu(2, kBase, 8, kZero, kMac));
+    EXPECT_EQ(defended.core.conflicts, 1u) << "its DEFEND answers our PROBE";
+    EXPECT_NE(defended.core.base, kBase);
+
+    CoreRig probing; probing.begin();
+    probing.receive(pdu(3, kBase + 7, 8, kZero));
+    EXPECT_EQ(probing.core.conflicts, 1u) << "its ANNOUNCE takes the range we probe";
+    EXPECT_EQ(probing.core.state, MAAP_PROBE);
+    EXPECT_NE(probing.core.base, kBase);
+
+    CoreRig late; late.acquire();
+    auto conflict = pdu(2, kBase, 8, kZero, kMac);
+    put(conflict, 34, 6, kBase + 5); put(conflict, 40, 2, 3);
+    const auto sent = late.frames.size();
+    late.receive(conflict);
+    EXPECT_EQ(late.core.conflicts, 1u) << "its late DEFEND takes the range from a defender";
+    EXPECT_EQ(late.core.state, MAAP_PROBE);
+    EXPECT_FALSE(late.valid) << "the range is withdrawn";
+    ASSERT_EQ(late.frames.size(), sent + 1u);
+    EXPECT_EQ(late.frames.back(), pdu(1, late.core.base, 8, kMac)) << "a PROBE for a new range";
+    EXPECT_NE(late.core.base, kBase);
+
+    CoreRig probed; probed.acquire();
+    probed.receive(pdu(1, kBase + 4, 8, kZero));
+    auto answer = pdu(2, kBase + 4, 8, kMac, kZero);
+    put(answer, 34, 6, kBase + 4); put(answer, 40, 2, 4);
+    EXPECT_EQ(probed.frames.back(), answer) << "its PROBE is answered to the zero address";
+    EXPECT_EQ(probed.core.conflicts, 0u);
+    EXPECT_TRUE(probed.valid) << "a defender keeps its range against a PROBE";
+
+    CoreRig tied; tied.begin();
+    tied.receive(pdu(1, kBase, 8, kZero));
+    EXPECT_EQ(tied.core.conflicts, 1u) << "between two PROBEs the zero address compares lowest";
+    EXPECT_NE(tied.core.base, kBase);
+
+    CoreRig group; group.acquire();
+    group.receive(pdu(3, kBase, 8, 0x010000000000ULL));
+    EXPECT_EQ(group.core.discarded, 1u) << "a group source address is refused";
+    EXPECT_EQ(group.core.conflicts, 0u);
 }
 
 // REQ: MAAP-02

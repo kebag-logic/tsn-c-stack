@@ -295,7 +295,7 @@
   },
   {
     "id": "MAAP-01",
-    "text": "Validate frame fields, destination, source, lengths and supported version behavior.",
+    "text": "Validate frame fields, destination, lengths and supported version behavior. Refuse a group source address; accept every other, the all-zero one included.",
     "clauses": [
       {
         "text": "IEEE 1722-2016 B.2, especially B.2.3",
