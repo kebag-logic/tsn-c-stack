@@ -8810,6 +8810,11 @@
       {
         "test": "AcmpCore.P7EachIdBitChangedAloneIsSaved",
         "needle": "P7 a rebind changing one bit of the IDs alone is saved"
+      },
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
       }
     ]
   },
@@ -8891,7 +8896,7 @@
       },
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -8921,7 +8926,7 @@
       },
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -8944,7 +8949,7 @@
       },
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -8964,14 +8969,14 @@
         "needle": "an expiry changes no record, so it marks none to compare"
       },
       {
-        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a record that did not change is neither compared nor saved",
+        "test": "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink",
+        "needle": "S5 a spoiled record is saved by no call for another sink",
         "arm": "acmp_saved"
       }
     ],
     "original_tests": [
       "AcmpCore.P8OnlyAChangedRecordIsMarkedForItsSave",
-      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+      "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink"
     ]
   },
   {
@@ -8987,7 +8992,7 @@
       },
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -9008,14 +9013,14 @@
         "arm": "acmp_walk"
       },
       {
-        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a record that did not change is neither compared nor saved",
+        "test": "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink",
+        "needle": "S5 a spoiled record is saved by no call for another sink",
         "arm": "acmp_saved"
       }
     ],
     "original_tests": [
       "AcmpWalk.OneSinkMatchesTheFullWalk",
-      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+      "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink"
     ]
   },
   {
@@ -9074,7 +9079,7 @@
       },
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -9097,7 +9102,7 @@
       },
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -9119,7 +9124,7 @@
       },
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -9140,14 +9145,14 @@
         "arm": "acmp_saved"
       },
       {
-        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a record that did not change is neither compared nor saved",
+        "test": "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink",
+        "needle": "S5 a spoiled record is saved by no call for another sink",
         "arm": "acmp_saved"
       }
     ],
     "original_tests": [
       "AcmpSaved.AnExpiryDoesNotCompareTheRecordsOfTheSinksItSendsFor",
-      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+      "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink"
     ]
   },
   {
@@ -9162,14 +9167,14 @@
         "arm": "acmp_saved"
       },
       {
-        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a record that did not change is neither compared nor saved",
+        "test": "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink",
+        "needle": "S5 a spoiled record is saved by no call for another sink",
         "arm": "acmp_saved"
       }
     ],
     "original_tests": [
       "AcmpSaved.ABindDoesNotCompareItsRecordAgainAfterItsResponse",
-      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+      "AcmpSavedWalk.ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink"
     ]
   },
   {
@@ -9201,7 +9206,7 @@
       },
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -9234,7 +9239,7 @@
     "kills": [
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
         "arm": "acmp_saved"
       }
     ],
@@ -9250,7 +9255,23 @@
     "kills": [
       {
         "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
-        "needle": "S4 a changed record is saved before the next frame and by the end of its call",
+        "needle": "S4 every changed record is saved before the next frame and by return",
+        "arm": "acmp_saved"
+      }
+    ],
+    "original_tests": [
+      "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall"
+    ]
+  },
+  {
+    "name": "record-saved-copy-is-not-the-record",
+    "path": "src/acmp.c",
+    "old": "\t\trecord_of(s, s->saved);\n\t\tp_persist(a, k);",
+    "new": "\t\trecord_of(s, s->saved);\n\t\ts->saved[1] = s->bound;\n\t\tp_persist(a, k);",
+    "kills": [
+      {
+        "test": "AcmpSavedWalk.TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall",
+        "needle": "S4 an unchanged record is never saved",
         "arm": "acmp_saved"
       }
     ],

@@ -132,6 +132,10 @@ TEST_F(AcmpSaved, ABindDoesNotCompareItsRecordAgainAfterItsResponse) {
 
 constexpr unsigned kNone = ACMP_MAX_SINKS;
 constexpr unsigned kReservedOctet = 1u;
+constexpr std::uint64_t kHighBit = 1ull << 63;
+constexpr std::uint64_t kTalker = 0xD1C2B3A495867768ull;
+constexpr std::uint64_t kController = 0xE9DACBBCAD9E8F70ull;
+constexpr std::uint16_t kTalkerUid = 0x9A5Bu;
 
 class AcmpSavedWalk : public AcmpSaved {
  protected:
@@ -142,7 +146,7 @@ class AcmpSavedWalk : public AcmpSaved {
         ports.send = [](void* ctx, unsigned interface, const std::uint8_t* frame, std::size_t len) {
             auto& walk = *static_cast<AcmpSavedWalk*>(ctx);
             walk.judge();
-            walk.make_a_comparison_a_save_except_for(kNone);
+            walk.spoil_all_but(kNone);
             ++(fk.room ? walk.sent : walk.blocked);
             return f_send(nullptr, interface, frame, len);
         };
@@ -151,32 +155,42 @@ class AcmpSavedWalk : public AcmpSaved {
         env.persist = [](void* ctx, unsigned sink) { static_cast<AcmpSavedWalk*>(ctx)->save(sink); };
         ASSERT_TRUE(acmp_init(&a, &cfg, &ports, &env));
         store.fill(Record{});
+        expected = store;
         rng.seed(seed);
         lost = unchanged = kNone;
     }
 
-    Record record(unsigned sink) const {
+    static Record packed(bool started, bool streaming_wait, std::uint16_t uid, std::uint64_t talker,
+                         std::uint64_t controller) {
         Record r{};
-        static_cast<void>(acmp_binding_latch(&a, sink, r.data()));
+        r[0] = static_cast<std::uint8_t>(0x01u | (started ? 0x02u : 0u) | (streaming_wait ? 0x04u : 0u));
+        for (unsigned i = 0; i < 8u; ++i) {
+            r[4u + i] = static_cast<std::uint8_t>(talker >> (56u - 8u * i));
+            r[12u + i] = static_cast<std::uint8_t>(controller >> (56u - 8u * i));
+        }
+        r[2] = static_cast<std::uint8_t>(uid >> 8);
+        r[3] = static_cast<std::uint8_t>(uid);
         return r;
     }
 
     void judge() {
         for (unsigned k = 0; k < ACMP_MAX_SINKS && lost == kNone; ++k) {
-            lost = record(k) == store[k] ? kNone : k;
+            lost = store[k] == expected[k] ? kNone : k;
         }
     }
 
     void save(unsigned sink) {
-        if (record(sink) == store[sink]) {
+        Record latched{};
+        static_cast<void>(acmp_binding_latch(&a, sink, latched.data()));
+        if (latched == store[sink]) {
             unchanged = sink;
         }
-        store[sink] = record(sink);
+        store[sink] = latched;
         ++saves;
     }
 
-    void make_a_comparison_a_save_except_for(unsigned named) {
-        for (unsigned k = 0; k < ACMP_MAX_SINKS; ++k) {
+    void spoil_all_but(unsigned named) {
+        for (unsigned k = 0; k < ACMP_MAX_SINKS && spoiling; ++k) {
             if (k != named) {
                 a.sinks[k].saved[kReservedOctet] = 0xFFu;
             }
@@ -185,10 +199,10 @@ class AcmpSavedWalk : public AcmpSaved {
 
     template <typename F>
     void entry(unsigned named, F call) {
-        make_a_comparison_a_save_except_for(named);
+        spoil_all_but(named);
         call();
-        for (acmp_sink& s : a.sinks) {
-            s.saved[kReservedOctet] = 0u;
+        for (unsigned k = 0; k < ACMP_MAX_SINKS && spoiling; ++k) {
+            a.sinks[k].saved[kReservedOctet] = 0u;
         }
         judge();
         fk.clear();
@@ -202,15 +216,23 @@ class AcmpSavedWalk : public AcmpSaved {
     }
 
     std::uint64_t any_talker() {
-        constexpr std::uint64_t talkers[] = {kTkA, kTkB, kTkA ^ (1ull << 63)};
+        constexpr std::uint64_t talkers[] = {kTalker, kTalker ^ kHighBit, kTalker ^ 1u};
         return talkers[below(3u)];
     }
 
-    std::uint64_t any_controller() { return below(2u) == 0u ? kCtl1 : kCtl2; }
+    std::uint64_t any_controller() {
+        constexpr std::uint64_t controllers[] = {kController, kController ^ kHighBit, kController ^ 1u};
+        return controllers[below(3u)];
+    }
 
-    void frame(unsigned named, unsigned interface, const Pdu& p) {
+    std::uint16_t any_uid() {
+        constexpr std::uint16_t uids[] = {kTalkerUid, kTalkerUid ^ 0x8000u, kTalkerUid ^ 1u};
+        return uids[below(3u)];
+    }
+
+    void frame(unsigned interface, const Pdu& p) {
         auto f = acmpdu(p);
-        entry(named, [&] { static_cast<void>(acmp_rx(&a, interface, f.data(), f.size())); });
+        entry(kNone, [&] { static_cast<void>(acmp_rx(&a, interface, f.data(), f.size())); });
     }
 
     void listener_command(std::uint8_t msg) {
@@ -218,11 +240,24 @@ class AcmpSavedWalk : public AcmpSaved {
         p.msg = msg;
         p.controller = any_controller();
         p.talker = any_talker();
-        p.talker_uid = static_cast<std::uint16_t>(1u + 256u * below(2u));
+        p.talker_uid = any_uid();
         p.listener = kOwn;
         p.listener_uid = static_cast<std::uint16_t>(any_sink());
         p.flags = below(3u) == 0u ? spec::FLAG_STREAMING_WAIT : 0u;
-        frame(p.listener_uid, below(2u), p);
+        const unsigned k = p.listener_uid;
+        const unsigned interface = below(2u);
+        const Record before = expected[k];
+        if (msg == spec::MSG_BIND_RX_COMMAND) {
+            expected[k] = packed(p.flags == 0u, p.flags != 0u, p.talker_uid, p.talker, p.controller);
+        } else if (msg == spec::MSG_UNBIND_RX_COMMAND) {
+            expected[k] = Record{};
+        }
+        auto f = acmpdu(p);
+        entry(k, [&] {
+            if (!acmp_rx(&a, interface, f.data(), f.size())) {
+                expected[k] = before;
+            }
+        });
     }
 
     void probe_response() {
@@ -239,14 +274,14 @@ class AcmpSavedWalk : public AcmpSaved {
         p.seq = s.probe_seq;
         p.stream_id = kSid + below(3u);
         p.dest_mac = kDa;
-        frame(kNone, s.interface, p);
+        frame(s.interface, p);
     }
 
     void talker_command() {
         Pdu p;
         p.msg = below(2u) == 0u ? spec::MSG_PROBE_TX_COMMAND : spec::MSG_GET_TX_STATE_COMMAND;
         p.talker = kOwn;
-        frame(kNone, below(2u), p);
+        frame(below(2u), p);
     }
 
     void adp() {
@@ -274,16 +309,24 @@ class AcmpSavedWalk : public AcmpSaved {
         });
     }
 
+    void start_or_stop() {
+        const unsigned k = any_sink();
+        const bool started = below(2u) == 0u;
+        Record& r = expected[k];
+        if (r[0] != 0u) {
+            r[0] = static_cast<std::uint8_t>((r[0] & ~0x02u) | (started ? 0x02u : 0u));
+        }
+        entry(k, [&] { static_cast<void>(acmp_set_started(&a, k, started)); });
+    }
+
     void restore() {
         const unsigned k = any_sink();
         Record r{};
         if (below(4u) != 0u) {
-            r[0] = static_cast<std::uint8_t>(1u + 2u * below(4u));
-            wire_put_be(r.data() + 2, 1u + 256u * below(2u), 2);
-            wire_put_be(r.data() + 4, any_talker(), 8);
-            wire_put_be(r.data() + 12, any_controller(), 8);
+            const unsigned flags = below(4u);
+            r = packed((flags & 1u) != 0u, (flags & 2u) != 0u, any_uid(), any_talker(), any_controller());
         }
-        store[k] = r;
+        store[k] = expected[k] = r;
         entry(k, [&] { static_cast<void>(acmp_restore_binding(&a, k, r.data(), ACMP_BINDING_BYTES)); });
     }
 
@@ -307,8 +350,7 @@ class AcmpSavedWalk : public AcmpSaved {
         } else if (r < 750u) {
             reservation();
         } else if (r < 830u) {
-            const unsigned k = any_sink();
-            entry(k, [&] { static_cast<void>(acmp_set_started(&a, k, below(2u) == 0u)); });
+            start_or_stop();
         } else if (r < 930u) {
             entry(kNone, [&] { static_cast<void>(acmp_poll(&a)); });
         } else if (r < 970u) {
@@ -319,13 +361,16 @@ class AcmpSavedWalk : public AcmpSaved {
             entry(kNone, [&] { acmp_open(&a); });
         } else {
             store.fill(Record{});
+            expected = store;
             entry(kNone, [&] { acmp_restore_rollback(&a); });
         }
     }
 
     acmp_ports ports{};
     acmp_env env{};
+    bool spoiling = false;
     std::array<Record, ACMP_MAX_SINKS> store{};
+    std::array<Record, ACMP_MAX_SINKS> expected{};
     std::mt19937 rng;
     unsigned lost = kNone;
     unsigned unchanged = kNone;
@@ -340,14 +385,24 @@ TEST_F(AcmpSavedWalk, TheStoreHoldsEveryRecordBeforeEachFrameAndAfterEachCall) {
         start(seed);
         for (unsigned n = 0; n < 60000u; ++n) {
             step();
-            ASSERT_EQ(lost, kNone) << "S4 a changed record is saved before the next frame and by the end of its call: seed "
-                                   << seed << ", step " << n;
-            ASSERT_EQ(unchanged, kNone) << "S4 a record that did not change is neither compared nor saved: seed " << seed
-                                        << ", step " << n;
+            ASSERT_EQ(lost, kNone) << "S4 every changed record is saved before the next frame and by return: seed " << seed
+                                   << ", step " << n;
+            ASSERT_EQ(unchanged, kNone) << "S4 an unchanged record is never saved: seed " << seed << ", step " << n;
         }
     }
     EXPECT_TRUE(saves != 0u && sent != 0u && blocked != 0u)
         << "S4 the random calls save records, send frames and find the transmitter full";
+}
+
+// REQ: ACMP-13
+TEST_F(AcmpSavedWalk, ASpoiledRecordIsNotSavedByACallThatDoesNotNameItsSink) {
+    spoiling = true;
+    start(1);
+    for (unsigned n = 0; n < 60000u; ++n) {
+        step();
+        ASSERT_EQ(unchanged, kNone) << "S5 a spoiled record is saved by no call for another sink, and not after a frame: step "
+                                    << n;
+    }
 }
 
 }
