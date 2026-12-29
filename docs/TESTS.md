@@ -23,55 +23,55 @@ In the `AcmpOwed` fixture, `pass()` is one pass of the port the [ACMP owed bound
 | [AcmpCore.A18AZeroDelayProbesInTheSameExpiry](../tests/test_acmp.cpp#L938) | acmp-zero-delay-waits; acmp-delay-up-to-4s | ACMP-05 |
 | [AcmpCore.A18TheSeedIsTakenAtTheFirstDraw](../tests/test_acmp.cpp#L962) | acmp-seed-at-every-draw; acmp-rng-left-at-0 | ACMP-05 |
 | [AcmpCore.A19AFullQueueDeclinesTheCommandBeforeItActs](../tests/test_acmp.cpp#L1176) | acmp-full-queue-acts; owed-listener-drop-restored; owed-talker-drop-restored; owed-bind-rx-drop-restored; owed-get-tx-state-drop-restored | ACMP-09, ACMP-12 |
-| [AcmpCore.A19AProbeInTheSlotOfAnEarlierResponseHoldsNoSink](../tests/test_acmp.cpp#L1231) | acmp-owed-release-not-cleared | ACMP-09 |
-| [AcmpCore.A19AProbeWithoutRoomIsLostAndRecovered](../tests/test_acmp.cpp#L1195) | owed-ninth-frame-taken; acmp-lost-probe-uncounted; acmp-lost-probe-held | ACMP-09 |
+| [AcmpCore.A19AProbeInTheSlotOfAnEarlierResponseHoldsNoSink](../tests/test_acmp.cpp#L1234) | acmp-owed-release-not-cleared | ACMP-09 |
+| [AcmpCore.A19AProbeWithoutRoomWaitsForItsSlot](../tests/test_acmp.cpp#L1195) | owed-full-set-holds-no-probe; owed-full-set-holds-no-first-probe | ACMP-09 |
 | [AcmpCore.A19AResponseWithoutRoomIsOwedAndItsChangeWaits](../tests/test_acmp.cpp#L1138) | acmp-poll-drains-everything; acmp-change-not-held-for-its-response | ACMP-09 |
 | [AcmpCore.A19NothingPassesAnOwedFrame](../tests/test_acmp.cpp#L1162) | acmp-response-passes-an-owed-frame; acmp-poll-newest-first | ACMP-09 |
-| [AcmpCore.A19TwoOwedResponsesForOneSinkReleaseTogether](../tests/test_acmp.cpp#L1215) | acmp-first-owed-releases-every-change | ACMP-09 |
-| [AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse](../tests/test_acmp.cpp#L3753) | acmp-persist-after-response; acmp-persist-before-publication; record-mark-lost-at-bind; record-mark-lost-at-unbind | ACMP-14, ACMP-03, ACMP-07 |
+| [AcmpCore.A19TwoOwedResponsesForOneSinkReleaseTogether](../tests/test_acmp.cpp#L1218) | acmp-first-owed-releases-every-change | ACMP-09 |
+| [AcmpCore.A1A3TheBindingIsSavedBeforeItsResponse](../tests/test_acmp.cpp#L3757) | acmp-persist-after-response; acmp-persist-before-publication; record-mark-lost-at-bind; record-mark-lost-at-unbind | ACMP-14, ACMP-03, ACMP-07 |
 | [AcmpCore.A1BindFromUnboundRespondsThenProbes](../tests/test_acmp.cpp#L272) | acmp-header-no-resp-2s; acmp-header-cdl-84; acmp-bind-count-0; acmp-probe-without-fast-connect; acmp-probe-before-response; acmp-no-resp-2s; acmp-bind-starts-no-discovery; acmp-bind-change-before-response; acmp-nothing-persisted; acmp-streaming-wait-ignored; acmp-frames-to-the-own-mac; acmp-header-version-1 | ACMP-03, ACMP-02, MFCONN-01 |
 | [AcmpCore.A1BindWithoutStreamingWaitBindsStarted](../tests/test_acmp.cpp#L322) | acmp-new-bind-never-started; acmp-bind-response-always-streaming-wait | ACMP-03, ACMP-02 |
 | [AcmpCore.A20DisconnectGetTxStateAndGetTxConnection](../tests/test_acmp.cpp#L1033) | acmp-disconnect-always-succeeds; acmp-get-tx-state-echoes-the-listener; acmp-get-tx-state-registering-failed-0; acmp-get-tx-state-unheld-mac; acmp-get-tx-connection-supported | ACMP-08, MFCONN-01 |
 | [AcmpCore.A20ProbeTxIsAnsweredFromTheSource](../tests/test_acmp.cpp#L980) | acmp-probe-tx-reports-asking-failed; acmp-probe-tx-echoes-every-flag; acmp-probe-tx-any-interface; acmp-probe-tx-no-destination-mac-check; acmp-unknown-source-answered | ACMP-08, MFCONN-01 |
 | [AcmpCore.A21MalformedFramesAreCounted](../tests/test_acmp.cpp#L1118) | acmp-short-pdu-read; acmp-longer-pdu-refused | ACMP-02 |
 | [AcmpCore.A21MessagesNotForThisEntityAreIgnored](../tests/test_acmp.cpp#L1097) | acmp-every-listener-is-this-one; acmp-every-talker-is-this-one | ACMP-02 |
-| [AcmpCore.A22AvailableDiscoversWhenTheGrandmasterMatches](../tests/test_acmp.cpp#L1270) | acmp-header-valid-time-in-seconds; acmp-discovery-reads-no-grandmaster; acmp-discovery-reads-no-domain; acmp-valid-time-in-seconds | ACMP-06 |
-| [AcmpCore.A22DepartingAndAging](../tests/test_acmp.cpp#L1373) | acmp-departing-taken-undiscovered; acmp-departing-interface-unchecked; acmp-departing-keeps-aging; acmp-no-aging | ACMP-06, MFCONN-03, MFRECOVERY-01 |
-| [AcmpCore.A22DiscoveredStartsTheProbeFromPrbWAvail](../tests/test_acmp.cpp#L1301) | acmp-discovered-probing-stays-passive; acmp-grandmaster-read-twice | ACMP-06 |
-| [AcmpCore.A22DiscoveredStateCells](../tests/test_acmp.cpp#L1316) | acmp-discovered-interface-unchecked; acmp-restart-on-a-smaller-index-only; acmp-restart-raises-no-discovered; acmp-restart-mismatch-keeps-aging; acmp-refresh-notes-no-index; acmp-grandmaster-sampled-for-the-refresh | ACMP-06, MFCONN-03, MFRECOVERY-01 |
-| [AcmpCore.A22OnlyBoundSinksOfThatTalkerOnThatInterface](../tests/test_acmp.cpp#L1410) | acmp-discovery-on-every-interface; acmp-discovery-on-unbound-sinks; acmp-grandmaster-sampled-per-sink; acmp-discovery-takes-the-first-sink | ACMP-06 |
-| [AcmpCore.A22OtherAdpFramesAreIgnored](../tests/test_acmp.cpp#L1433) | acmp-adp-short-frame-taken; acmp-adp-ethertype-unchecked; acmp-adp-subtype-unchecked; acmp-adp-discover-taken | ACMP-06 |
-| [AcmpCore.A23EveryEntryRefusesACallFromInsideAPort](../tests/test_acmp.cpp#L1453) | acmp-reentry-unguarded; acmp-reentry-untrapped; acmp-send-port-unflagged; acmp-owed-probe-timer-runs; acmp-open-unguarded | PORT-01 |
-| [AcmpCore.A23EveryPortIsGuarded](../tests/test_acmp.cpp#L1489) | acmp-reentry-unguarded; acmp-timer-port-unflagged; acmp-gptp-port-unflagged; acmp-clock-port-unflagged; acmp-seed-port-unflagged; acmp-lock-port-unflagged; acmp-source-port-unflagged; acmp-srp-port-unflagged; acmp-persist-port-unflagged; acmp-changed-port-unflagged; acmp-bind-reads-the-clock-twice; acmp-admit-port-unflagged | PORT-01 |
-| [AcmpCore.A24ARestoredBindingFastConnects](../tests/test_acmp.cpp#L1514) | acmp-restore-lands-in-prb-w-resp; acmp-restore-starts-no-discovery; acmp-record-unique-id-little-endian; acmp-restore-unique-id-little-endian | ACMP-07, MFCONN-03 |
-| [AcmpCore.A24StartedIsSavedAndReported](../tests/test_acmp.cpp#L1563) | acmp-started-not-saved | ACMP-07 |
-| [AcmpCore.A24TheRecordIsTheProcessorsPayloadOneFlagAtATime](../tests/test_acmp.cpp#L1639) | acmp-record-flags-swapped; acmp-record-flag-defines-swapped; acmp-record-valid-bit-moved | ACMP-07 |
-| [AcmpCore.A24UnboundRecordsRefusalsAndRollback](../tests/test_acmp.cpp#L1534) | acmp-roll-back-keeps-the-bindings; acmp-unbound-record-not-zero; acmp-longer-record-applied | ACMP-07 |
-| [AcmpCore.A25OnlyTable522ItemsAreReported](../tests/test_acmp.cpp#L1673) | acmp-second-timeout-keeps-status-0; acmp-discovery-notifies; acmp-status-not-notified | ACMP-02 |
-| [AcmpCore.A26AnotherAvtpVersionIsDiscardedBeforeItIsRead](../tests/test_acmp.cpp#L1700) | acmp-version-unchecked; acmp-adp-version-unchecked; acmp-version-bits-misread | ACMP-02 |
-| [AcmpCore.A27AProbeOwedPastAnUnbindARebindOrASuccessStartsNothing](../tests/test_acmp.cpp#L1832) | acmp-owed-probe-sequence-unchecked; acmp-stop-keeps-the-hold | ACMP-05 |
-| [AcmpCore.A27AStalledDuplicateGetsItsWholeInterval](../tests/test_acmp.cpp#L1788) | acmp-owed-probe-timer-runs; acmp-owed-probe-never-starts | ACMP-05 |
-| [AcmpCore.A27AnOwedProbeStartsItsTimerWhenItLeaves](../tests/test_acmp.cpp#L1751) | acmp-owed-probe-timer-runs; acmp-owed-probe-never-starts; acmp-owed-probe-no-resp-2s; acmp-owed-probe-unnamed; acmp-owed-probe-names-the-next-sink; acmp-held-timer-expires; acmp-held-timer-armed | ACMP-05 |
-| [AcmpCore.A28EveryTimerExpiresAtItsDeadlineAcrossTheWrap](../tests/test_acmp.cpp#L1886) | acmp-due-unsigned; acmp-no-resp-deadline-saturates; acmp-retry-deadline-saturates; acmp-no-tk-deadline-saturates; acmp-delay-deadline-saturates; acmp-no-adp-deadline-saturates | ACMP-05 |
-| [AcmpCore.A28TheEarliestDeadlineIsChosenAcrossTheWrap](../tests/test_acmp.cpp#L1951) | acmp-due-unsigned; acmp-earliest-unsigned | ACMP-05 |
-| [AcmpCore.A29RestoredBindingsAreAdmittedWhenTheTransportOpens](../tests/test_acmp.cpp#L2011) | acmp-restore-announced; acmp-reset-forgets-the-admitted; acmp-open-does-nothing | ACMP-07, MFCONN-03 |
-| [AcmpCore.A29TheAdmitPortFollowsEachSinksBoundTalker](../tests/test_acmp.cpp#L1977) | acmp-admit-never-called; acmp-admit-on-every-entry; acmp-admit-ignores-another-talker; acmp-admit-on-interface-0 | ACMP-06 |
+| [AcmpCore.A22AvailableDiscoversWhenTheGrandmasterMatches](../tests/test_acmp.cpp#L1273) | acmp-header-valid-time-in-seconds; acmp-discovery-reads-no-grandmaster; acmp-discovery-reads-no-domain; acmp-valid-time-in-seconds | ACMP-06 |
+| [AcmpCore.A22DepartingAndAging](../tests/test_acmp.cpp#L1376) | acmp-departing-taken-undiscovered; acmp-departing-interface-unchecked; acmp-departing-keeps-aging; acmp-no-aging | ACMP-06, MFCONN-03, MFRECOVERY-01 |
+| [AcmpCore.A22DiscoveredStartsTheProbeFromPrbWAvail](../tests/test_acmp.cpp#L1304) | acmp-discovered-probing-stays-passive; acmp-grandmaster-read-twice | ACMP-06 |
+| [AcmpCore.A22DiscoveredStateCells](../tests/test_acmp.cpp#L1319) | acmp-discovered-interface-unchecked; acmp-restart-on-a-smaller-index-only; acmp-restart-raises-no-discovered; acmp-restart-mismatch-keeps-aging; acmp-refresh-notes-no-index; acmp-grandmaster-sampled-for-the-refresh | ACMP-06, MFCONN-03, MFRECOVERY-01 |
+| [AcmpCore.A22OnlyBoundSinksOfThatTalkerOnThatInterface](../tests/test_acmp.cpp#L1413) | acmp-discovery-on-every-interface; acmp-discovery-on-unbound-sinks; acmp-grandmaster-sampled-per-sink; acmp-discovery-takes-the-first-sink | ACMP-06 |
+| [AcmpCore.A22OtherAdpFramesAreIgnored](../tests/test_acmp.cpp#L1436) | acmp-adp-short-frame-taken; acmp-adp-ethertype-unchecked; acmp-adp-subtype-unchecked; acmp-adp-discover-taken | ACMP-06 |
+| [AcmpCore.A23EveryEntryRefusesACallFromInsideAPort](../tests/test_acmp.cpp#L1456) | acmp-reentry-unguarded; acmp-reentry-untrapped; acmp-send-port-unflagged; acmp-owed-probe-timer-runs; acmp-open-unguarded | PORT-01 |
+| [AcmpCore.A23EveryPortIsGuarded](../tests/test_acmp.cpp#L1492) | acmp-reentry-unguarded; acmp-timer-port-unflagged; acmp-gptp-port-unflagged; acmp-clock-port-unflagged; acmp-seed-port-unflagged; acmp-lock-port-unflagged; acmp-source-port-unflagged; acmp-srp-port-unflagged; acmp-persist-port-unflagged; acmp-changed-port-unflagged; acmp-bind-reads-the-clock-twice; acmp-admit-port-unflagged | PORT-01 |
+| [AcmpCore.A24ARestoredBindingFastConnects](../tests/test_acmp.cpp#L1517) | acmp-restore-lands-in-prb-w-resp; acmp-restore-starts-no-discovery; acmp-record-unique-id-little-endian; acmp-restore-unique-id-little-endian | ACMP-07, MFCONN-03 |
+| [AcmpCore.A24StartedIsSavedAndReported](../tests/test_acmp.cpp#L1566) | acmp-started-not-saved | ACMP-07 |
+| [AcmpCore.A24TheRecordIsTheProcessorsPayloadOneFlagAtATime](../tests/test_acmp.cpp#L1642) | acmp-record-flags-swapped; acmp-record-flag-defines-swapped; acmp-record-valid-bit-moved | ACMP-07 |
+| [AcmpCore.A24UnboundRecordsRefusalsAndRollback](../tests/test_acmp.cpp#L1537) | acmp-roll-back-keeps-the-bindings; acmp-unbound-record-not-zero; acmp-longer-record-applied | ACMP-07 |
+| [AcmpCore.A25OnlyTable522ItemsAreReported](../tests/test_acmp.cpp#L1676) | acmp-second-timeout-keeps-status-0; acmp-discovery-notifies; acmp-status-not-notified | ACMP-02 |
+| [AcmpCore.A26AnotherAvtpVersionIsDiscardedBeforeItIsRead](../tests/test_acmp.cpp#L1703) | acmp-version-unchecked; acmp-adp-version-unchecked; acmp-version-bits-misread | ACMP-02 |
+| [AcmpCore.A27AProbeOwedPastAnUnbindARebindOrASuccessStartsNothing](../tests/test_acmp.cpp#L1835) | acmp-owed-probe-sequence-unchecked; acmp-stop-keeps-the-hold | ACMP-05 |
+| [AcmpCore.A27AStalledDuplicateGetsItsWholeInterval](../tests/test_acmp.cpp#L1791) | acmp-owed-probe-timer-runs; acmp-owed-probe-never-starts | ACMP-05 |
+| [AcmpCore.A27AnOwedProbeStartsItsTimerWhenItLeaves](../tests/test_acmp.cpp#L1754) | acmp-owed-probe-timer-runs; acmp-owed-probe-never-starts; acmp-owed-probe-no-resp-2s; acmp-owed-probe-unnamed; acmp-owed-probe-names-the-next-sink; acmp-held-timer-expires; acmp-held-timer-armed | ACMP-05 |
+| [AcmpCore.A28EveryTimerExpiresAtItsDeadlineAcrossTheWrap](../tests/test_acmp.cpp#L1889) | acmp-due-unsigned; acmp-no-resp-deadline-saturates; acmp-retry-deadline-saturates; acmp-no-tk-deadline-saturates; acmp-delay-deadline-saturates; acmp-no-adp-deadline-saturates | ACMP-05 |
+| [AcmpCore.A28TheEarliestDeadlineIsChosenAcrossTheWrap](../tests/test_acmp.cpp#L1954) | acmp-due-unsigned; acmp-earliest-unsigned | ACMP-05 |
+| [AcmpCore.A29RestoredBindingsAreAdmittedWhenTheTransportOpens](../tests/test_acmp.cpp#L2014) | acmp-restore-announced; acmp-reset-forgets-the-admitted; acmp-open-does-nothing | ACMP-07, MFCONN-03 |
+| [AcmpCore.A29TheAdmitPortFollowsEachSinksBoundTalker](../tests/test_acmp.cpp#L1980) | acmp-admit-never-called; acmp-admit-on-every-entry; acmp-admit-ignores-another-talker; acmp-admit-on-interface-0 | ACMP-06 |
 | [AcmpCore.A2GetRxStateInEveryState](../tests/test_acmp.cpp#L331) | acmp-getrx-count-unbound; acmp-getrx-no-fast-connect | ACMP-03, ACMP-02, MFCONN-01 |
 | [AcmpCore.A2GetRxStateReportsStreamingWaitAndRegisteringFailed](../tests/test_acmp.cpp#L364) | acmp-header-registering-failed-bit; acmp-sw-read-from-fast-connect; acmp-getrx-no-registering-failed; acmp-registered-kind-dropped; acmp-view-without-registering-failed | ACMP-03, ACMP-02 |
 | [AcmpCore.A2UnknownSinkIsAnsweredListenerUnknownId](../tests/test_acmp.cpp#L376) | acmp-header-listener-unknown-is-2; acmp-unknown-sink-silent | ACMP-03, ACMP-02 |
-| [AcmpCore.A30ADuplicateTakenAtOnceRunsFromTheClockAfterItsSend](../tests/test_acmp.cpp#L2081) | acmp-probe-timer-before-its-send; acmp-taken-probe-timer-from-the-entry-clock | ACMP-05 |
-| [AcmpCore.A30AProbeTakenAtOnceRunsFromTheClockAfterItsSend](../tests/test_acmp.cpp#L2045) | acmp-probe-timer-before-its-send | ACMP-05 |
-| [AcmpCore.A30ATimerDueAfterAnEarlierSinksSendIsTakenBeforeTheNextWait](../tests/test_acmp.cpp#L2114) | expiry-sinks-counted | ACMP-05 |
-| [AcmpCore.A31ACallBackFromThePublishPortIsRefused](../tests/test_acmp.cpp#L2364) | acmp-publish-unguarded | ACMP-10, PORT-01 |
-| [AcmpCore.A31LeavingSettlementTakesTheStreamOffTheDatapath](../tests/test_acmp.cpp#L2255) | acmp-publish-wrong-interface | ACMP-10 |
-| [AcmpCore.A31OnlyAMovedTripleIsPublished](../tests/test_acmp.cpp#L2277) | acmp-publish-unchanged-triple | ACMP-10 |
-| [AcmpCore.A31RestoredBindingsArePublishedWhenTheTransportOpens](../tests/test_acmp.cpp#L2327) | acmp-publish-missing-finish; acmp-publish-reset-cache; acmp-publish-wrong-sink | ACMP-10, ACMP-07 |
-| [AcmpCore.A31SettlementIsPublishedBeforeTheTimerPort](../tests/test_acmp.cpp#L2376) | acmp-publish-after-timers | ACMP-10 |
-| [AcmpCore.A31StoreResetOfABoundStoppedSinkPublishesItsWithdrawal](../tests/test_acmp.cpp#L2402) | acmp-publish-reset-bound-cache | ACMP-10 |
-| [AcmpCore.A31StoreResetOfASettledSinkPublishesAMovedStream](../tests/test_acmp.cpp#L2388) | acmp-publish-reset-stream-cache | ACMP-10 |
-| [AcmpCore.A31StoreRestoreOfAStoppedRecordPublishesTheStop](../tests/test_acmp.cpp#L2419) | acmp-publish-reset-started-cache | ACMP-10 |
-| [AcmpCore.A31TheBindingIsPublishedBeforeTheResponseThatPromisesIt](../tests/test_acmp.cpp#L2220) | acmp-publish-after-response; acmp-publish-stream-zero; acmp-publish-wrong-started; acmp-publish-bound-cache-stale; acmp-publish-started-cache-stale; acmp-publish-stream-cache-stale | ACMP-10 |
-| [AcmpCore.A31TheStartedLevelIsPublishedBeforeItIsPromised](../tests/test_acmp.cpp#L2292) | acmp-publish-ignores-started; acmp-publish-stream-moved-always | ACMP-10 |
+| [AcmpCore.A30ADuplicateTakenAtOnceRunsFromTheClockAfterItsSend](../tests/test_acmp.cpp#L2084) | acmp-probe-timer-before-its-send; acmp-taken-probe-timer-from-the-entry-clock | ACMP-05 |
+| [AcmpCore.A30AProbeTakenAtOnceRunsFromTheClockAfterItsSend](../tests/test_acmp.cpp#L2048) | acmp-probe-timer-before-its-send | ACMP-05 |
+| [AcmpCore.A30ATimerDueAfterAnEarlierSinksSendIsTakenBeforeTheNextWait](../tests/test_acmp.cpp#L2117) | expiry-sinks-counted | ACMP-05 |
+| [AcmpCore.A31ACallBackFromThePublishPortIsRefused](../tests/test_acmp.cpp#L2367) | acmp-publish-unguarded | ACMP-10, PORT-01 |
+| [AcmpCore.A31LeavingSettlementTakesTheStreamOffTheDatapath](../tests/test_acmp.cpp#L2258) | acmp-publish-wrong-interface | ACMP-10 |
+| [AcmpCore.A31OnlyAMovedTripleIsPublished](../tests/test_acmp.cpp#L2280) | acmp-publish-unchanged-triple | ACMP-10 |
+| [AcmpCore.A31RestoredBindingsArePublishedWhenTheTransportOpens](../tests/test_acmp.cpp#L2330) | acmp-publish-missing-finish; acmp-publish-reset-cache; acmp-publish-wrong-sink | ACMP-10, ACMP-07 |
+| [AcmpCore.A31SettlementIsPublishedBeforeTheTimerPort](../tests/test_acmp.cpp#L2379) | acmp-publish-after-timers | ACMP-10 |
+| [AcmpCore.A31StoreResetOfABoundStoppedSinkPublishesItsWithdrawal](../tests/test_acmp.cpp#L2405) | acmp-publish-reset-bound-cache | ACMP-10 |
+| [AcmpCore.A31StoreResetOfASettledSinkPublishesAMovedStream](../tests/test_acmp.cpp#L2391) | acmp-publish-reset-stream-cache | ACMP-10 |
+| [AcmpCore.A31StoreRestoreOfAStoppedRecordPublishesTheStop](../tests/test_acmp.cpp#L2422) | acmp-publish-reset-started-cache | ACMP-10 |
+| [AcmpCore.A31TheBindingIsPublishedBeforeTheResponseThatPromisesIt](../tests/test_acmp.cpp#L2223) | acmp-publish-after-response; acmp-publish-stream-zero; acmp-publish-wrong-started; acmp-publish-bound-cache-stale; acmp-publish-started-cache-stale; acmp-publish-stream-cache-stale | ACMP-10 |
+| [AcmpCore.A31TheStartedLevelIsPublishedBeforeItIsPromised](../tests/test_acmp.cpp#L2295) | acmp-publish-ignores-started; acmp-publish-stream-moved-always | ACMP-10 |
 | [AcmpCore.A3UnbindInEveryState](../tests/test_acmp.cpp#L399) | acmp-unbind-not-persisted; acmp-unbind-echoes-the-talker; acmp-unbind-keeps-srp; acmp-unbind-srp-after-response; acmp-unbind-keeps-discovery; acmp-unbind-change-before-response | ACMP-03, ACMP-02, MFCONN-01, MFSRP-01 |
 | [AcmpCore.A4LockedByAnotherControllerRefusesBindAndUnbind](../tests/test_acmp.cpp#L435) | acmp-not-authorized-is-13; acmp-lock-ignored | ACMP-03, ACMP-02 |
 | [AcmpCore.A4TheLockingControllerPassesAndGetRxStateIsNotLocked](../tests/test_acmp.cpp#L467) | acmp-lock-refuses-the-holder; acmp-get-rx-state-locked | ACMP-03, ACMP-02 |
@@ -84,89 +84,89 @@ In the `AcmpOwed` fixture, `pass()` is one pass of the port the [ACMP owed bound
 | [AcmpCore.A7TheGuardReadsTheSentProbeNotTheBinding](../tests/test_acmp.cpp#L652) | acmp-guard-reads-the-binding | ACMP-04 |
 | [AcmpCore.A8SuccessSettles](../tests/test_acmp.cpp#L688) | acmp-header-no-tk-5s; acmp-vlan-masked; acmp-no-tk-1s; acmp-settle-starts-no-srp; acmp-settle-swaps-stream-fields | ACMP-04, MFSRP-01 |
 | [AcmpCore.A9FailureWaitsForTheRetry](../tests/test_acmp.cpp#L711) | acmp-header-retry-2s; acmp-failure-status-dropped; acmp-failure-retries-at-200ms | ACMP-04 |
-| [AcmpCore.AdpTimeoutRetainsBindingAndReprobes](../tests/test_acmp.cpp#L1405) | acmp-peer-loss-clears-binding; acmp-peer-loss-stops-discovery | ACMP-06, MFCONN-03, MFRECOVERY-01 |
-| [AcmpCore.CommandPortBudgets](../tests/test_acmp.cpp#L2159) | acmp-get-rx-state-reads-the-clock; acmp-probe-response-reads-the-clock-twice; acmp-unbind-reads-the-clock; acmp-talker-reads-the-clock | PORT-01 |
-| [AcmpCore.DepartingRetainsBindingAndReprobes](../tests/test_acmp.cpp#L1400) | acmp-peer-loss-clears-binding; acmp-peer-loss-stops-discovery | ACMP-06, MFCONN-03, MFRECOVERY-01 |
-| [AcmpCore.DepartingStopsEveryProbingTimer](../tests/test_acmp.cpp#L2141) | acmp-probing-status-not-notified | ACMP-06 |
-| [AcmpCore.DiscoveryPortBudgets](../tests/test_acmp.cpp#L2197) | acmp-available-reads-the-clock-twice; acmp-departing-samples-the-grandmaster; acmp-aging-samples-the-grandmaster | PORT-01 |
+| [AcmpCore.AdpTimeoutRetainsBindingAndReprobes](../tests/test_acmp.cpp#L1408) | acmp-peer-loss-clears-binding; acmp-peer-loss-stops-discovery | ACMP-06, MFCONN-03, MFRECOVERY-01 |
+| [AcmpCore.CommandPortBudgets](../tests/test_acmp.cpp#L2162) | acmp-get-rx-state-reads-the-clock; acmp-probe-response-reads-the-clock-twice; acmp-unbind-reads-the-clock; acmp-talker-reads-the-clock | PORT-01 |
+| [AcmpCore.DepartingRetainsBindingAndReprobes](../tests/test_acmp.cpp#L1403) | acmp-peer-loss-clears-binding; acmp-peer-loss-stops-discovery | ACMP-06, MFCONN-03, MFRECOVERY-01 |
+| [AcmpCore.DepartingStopsEveryProbingTimer](../tests/test_acmp.cpp#L2144) | acmp-probing-status-not-notified | ACMP-06 |
+| [AcmpCore.DiscoveryPortBudgets](../tests/test_acmp.cpp#L2200) | acmp-available-reads-the-clock-twice; acmp-departing-samples-the-grandmaster; acmp-aging-samples-the-grandmaster | PORT-01 |
 | [AcmpCore.KindChangesOnlyTheSettledView](../tests/test_acmp.cpp#L862) | acmp-kind-lost; acmp-kind-any-state | ACMP-04, MFSRP-01 |
 | [AcmpCore.P1RebindChangingOnlyTheTalkerTopOctetIsSaved](../tests/test_acmp.cpp#L547) | record-omit-talker-top-octet; record-drop-talker | ACMP-13 |
 | [AcmpCore.P2RebindChangingOnlyTheControllerTopOctetIsSaved](../tests/test_acmp.cpp#L559) | record-omit-controller-top-octet; record-drop-controller | ACMP-13 |
 | [AcmpCore.P3RebindChangingOnlyTheUniqueIdHighOctetIsSaved](../tests/test_acmp.cpp#L571) | record-omit-unique-high-octet; record-drop-unique | ACMP-13 |
 | [AcmpCore.P4EachIdOctetChangedAloneIsSaved](../tests/test_acmp.cpp#L583) | record-omit-talker-low-octet | ACMP-13 |
 | [AcmpCore.P5TheViewCarriesTheBindingsStreamingWait](../tests/test_acmp.cpp#L608) | view-drop-streaming-wait | ACMP-13 |
-| [AcmpCore.P6EachBitOfTheRecordIsCompared](../tests/test_acmp.cpp#L1594) | record-omit-flags-octet; record-omit-reserved-octet; record-omit-last-octet; record-always-moved; record-top-bits-ignored; record-omit-streaming-wait-bit | ACMP-13 |
-| [AcmpCore.P7EachIdBitChangedAloneIsSaved](../tests/test_acmp.cpp#L1614) | record-top-bits-ignored; record-controller-top-bit-lost | ACMP-13 |
-| [AcmpCore.P8OnlyAChangedRecordIsMarkedForItsSave](../tests/test_acmp.cpp#L3795) | record-mark-on-every-change | ACMP-13 |
-| [AcmpCore.TimerPortBudgets](../tests/test_acmp.cpp#L2178) | acmp-expiry-reads-the-clock-twice; acmp-second-no-resp-samples-the-grandmaster; acmp-retry-samples-the-grandmaster; acmp-delay-reads-the-clock-again; acmp-no-tk-samples-the-grandmaster | PORT-01 |
+| [AcmpCore.P6EachBitOfTheRecordIsCompared](../tests/test_acmp.cpp#L1597) | record-omit-flags-octet; record-omit-reserved-octet; record-omit-last-octet; record-always-moved; record-top-bits-ignored; record-omit-streaming-wait-bit | ACMP-13 |
+| [AcmpCore.P7EachIdBitChangedAloneIsSaved](../tests/test_acmp.cpp#L1617) | record-top-bits-ignored; record-controller-top-bit-lost | ACMP-13 |
+| [AcmpCore.P8OnlyAChangedRecordIsMarkedForItsSave](../tests/test_acmp.cpp#L3799) | record-mark-on-every-change | ACMP-13 |
+| [AcmpCore.TimerPortBudgets](../tests/test_acmp.cpp#L2181) | acmp-expiry-reads-the-clock-twice; acmp-second-no-resp-samples-the-grandmaster; acmp-retry-samples-the-grandmaster; acmp-delay-reads-the-clock-again; acmp-no-tk-samples-the-grandmaster | PORT-01 |
 | [AcmpDebug.AnUnmarkedChangeStopsTheBuild](../tests/test_acmp_debug.cpp#L73) | record-check-removed; record-check-only-at-the-frame; record-check-of-marked-sinks-only | ACMP-13, ACMP-14 |
 | [AcmpDebug.EveryChangeOfARecordIsMarked](../tests/test_acmp_debug.cpp#L58) | record-mark-lost-at-bind; record-mark-lost-at-unbind; record-mark-lost-at-started | ACMP-13, ACMP-14 |
 | [AcmpDebug.TheCheckReachesTheLastSink](../tests/test_acmp_debug.cpp#L89) | record-check-stops-at-sink-31 | ACMP-13, ACMP-14 |
-| [AcmpExpiry.ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected](../tests/test_acmp_expiry.cpp#L314) | expiry-left-not-noted | ACMP-15, ACMP-12 |
+| [AcmpExpiry.ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected](../tests/test_acmp_expiry.cpp#L313) | owed-full-set-holds-no-probe | ACMP-15, ACMP-12 |
 | [AcmpExpiry.ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue](../tests/test_acmp_expiry.cpp#L408) | expiry-discovery-behind-every-timer; expiry-discovery-before-every-timer | ACMP-15, ACMP-06 |
-| [AcmpExpiry.AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull](../tests/test_acmp_expiry.cpp#L552) | expiry-left-holds-no-first-probe | ACMP-15, ACMP-12 |
-| [AcmpExpiry.AProbeDueBeforeItsSinksDiscoveryLeavesTheDiscoveryAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L601) | acmp-no-adp-due-unsigned | ACMP-15, ACMP-06 |
-| [AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull](../tests/test_acmp_expiry.cpp#L265) | expiry-left-not-noted; expiry-left-noted-only-for-a-waiting-bind | ACMP-15, ACMP-12 |
-| [AcmpExpiry.AProbeLeftOnOneInterfaceKeepsTheProbeOfTheOther](../tests/test_acmp_expiry.cpp#L514) | expiry-left-read-for-its-own-interface | ACMP-15, ACMP-12 |
-| [AcmpExpiry.AQueueThatStaysFullHoldsEveryProbeAndNoneForEver](../tests/test_acmp_expiry.cpp#L345) | expiry-left-noted-only-for-a-waiting-bind | ACMP-15, ACMP-12 |
+| [AcmpExpiry.AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull](../tests/test_acmp_expiry.cpp#L545) | owed-full-set-holds-no-first-probe | ACMP-15, ACMP-12 |
+| [AcmpExpiry.AFullQueueHoldsTheProbeBesideOneLeftOnTheOtherInterface](../tests/test_acmp_expiry.cpp#L507) | owed-full-set-holds-no-probe; owed-full-set-holds-one-interface | ACMP-15, ACMP-12 |
+| [AcmpExpiry.AFullQueueHoldsTheProbeOfEitherInterface](../tests/test_acmp_expiry.cpp#L490) | owed-full-set-holds-no-probe; owed-full-set-holds-one-interface | ACMP-15, ACMP-12 |
+| [AcmpExpiry.AProbeDueBeforeItsSinksDiscoveryLeavesTheDiscoveryAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L624) | acmp-no-adp-due-unsigned | ACMP-15, ACMP-06 |
+| [AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull](../tests/test_acmp_expiry.cpp#L265) | owed-full-set-holds-no-probe | ACMP-15, ACMP-12 |
+| [AcmpExpiry.AQueueThatStaysFullHoldsItsProbesUntilItTakesFrames](../tests/test_acmp_expiry.cpp#L344) | owed-full-set-holds-no-probe | ACMP-15, ACMP-12 |
+| [AcmpExpiry.ARetryDueBehindTheLastFreeSlotLeavesOnceAndItsSinkSettles](../tests/test_acmp_expiry.cpp#L577) | owed-full-set-holds-no-probe; owed-full-set-holds-one-interface | ACMP-15, ACMP-12 |
 | [AcmpExpiry.ASecondExpiryOfTheSameSinkCounts](../tests/test_acmp_expiry.cpp#L215) | expiry-sinks-counted | ACMP-15, ACMP-05 |
 | [AcmpExpiry.ASinksDiscoveryAndItsTimerDueTogetherAreTwo](../tests/test_acmp_expiry.cpp#L389) | expiry-discovery-and-its-timer-count-one | ACMP-15, ACMP-06 |
 | [AcmpExpiry.ASinksDiscoveryEndsBeforeItsOlderProbe](../tests/test_acmp_expiry.cpp#L193) | expiry-probe-before-discovery | ACMP-15, ACMP-06 |
-| [AcmpExpiry.ATimerThatFallsDueDuringTheCallIsServedInIt](../tests/test_acmp_expiry.cpp#L614) | acmp-expiry-due-at-its-first-read | ACMP-15 |
+| [AcmpExpiry.ATimerThatFallsDueDuringTheCallIsServedInIt](../tests/test_acmp_expiry.cpp#L637) | acmp-expiry-due-at-its-first-read | ACMP-15 |
 | [AcmpExpiry.AnAgedDiscoveryCountsAndTheRestStayDue](../tests/test_acmp_expiry.cpp#L169) | acmp-expiry-not-consumed; expiry-unbounded; expiry-aging-not-counted | ACMP-15, ACMP-06 |
-| [AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted](../tests/test_acmp_expiry.cpp#L471) | acmp-expiry-takes-every-interface; expiry-left-not-noted; expiry-left-never-cleared; expiry-left-cleared-for-every-interface | ACMP-15 |
-| [AcmpExpiry.EachInterfaceNotesTheTimersItLeftAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L580) | expiry-left-noted-on-the-first-interface | ACMP-15 |
+| [AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted](../tests/test_acmp_expiry.cpp#L471) | acmp-expiry-takes-every-interface | ACMP-15 |
 | [AcmpExpiry.EveryConfiguredSinkIsServedInDeadlineOrderAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L440) | expiry-choice-stops-at-sink-31 | ACMP-15 |
 | [AcmpExpiry.HeldProbesCountAndNeverShutOutATimeout](../tests/test_acmp_expiry.cpp#L240) | expiry-lowest-sink-first; expiry-held-probe-not-counted | ACMP-15, ACMP-12 |
 | [AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L137) | expiry-unbounded; expiry-lowest-sink-first; expiry-last-sink-on-a-tie; expiry-left-timers-moved; expiry-past-deadline-moved | ACMP-15 |
-| [AcmpExpiry.TimersLeftOnOneInterfaceHoldTheProbeOfTheOther](../tests/test_acmp_expiry.cpp#L496) | expiry-left-read-for-its-own-interface | ACMP-15, ACMP-12 |
-| [AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates](../tests/test_acmp_expiry.cpp#L625) | expiry-lowest-sink-first; expiry-retry-with-its-own-sequence | ACMP-15 |
-| [AcmpFresh.ClockWrap](../tests/test_acmp.cpp#L2598) | dafresh-absolute-clock | ACMP-11 |
-| [AcmpFresh.ConfiguredWindow](../tests/test_acmp.cpp#L2607) | dafresh-fixed-window | ACMP-11 |
-| [AcmpFresh.DeferredAnswer](../tests/test_acmp.cpp#L2647) | dafresh-refused-answer | ACMP-11, ACMP-09 |
-| [AcmpFresh.FailedAllocationAnswer](../tests/test_acmp.cpp#L2661) | dafresh-only-success | ACMP-11, ACMP-08 |
-| [AcmpFresh.FreshProbeAfterListenerWithdrawal](../tests/test_acmp.cpp#L2550) | r630-3-withdrawal-clears-probe | ACMP-11 |
-| [AcmpFresh.InitClearsListener](../tests/test_acmp.cpp#L2560) | r630-3-init-keeps-listener | ACMP-11 |
-| [AcmpFresh.InputGuardsAndReentry](../tests/test_acmp.cpp#L2693) | dafresh-wrong-interface; r630-3-listener-bound-off-by-one; r630-3-declaring-bound-off-by-one; r630-3-declaring-no-entry-guard; r630-3-listener-no-entry-guard; dafresh-listener-calls-clock | ACMP-11, PORT-01 |
-| [AcmpFresh.InvalidAddress](../tests/test_acmp.cpp#L2588) | dafresh-ignore-address | ACMP-11 |
-| [AcmpFresh.ListenerInterfaceMismatch](../tests/test_acmp.cpp#L2542) | r630-3-listener-range-only | ACMP-11 |
-| [AcmpFresh.ListenerWithdrawalAndReset](../tests/test_acmp.cpp#L2714) | dafresh-reset-retains-demand; dafresh-reset-retains-timestamp | ACMP-11 |
-| [AcmpFresh.ListenerWithoutProbe](../tests/test_acmp.cpp#L2533) | dafresh-listener-needs-probe; dafresh-listener-rejects-asking-failed | ACMP-11 |
-| [AcmpFresh.NoProbe](../tests/test_acmp.cpp#L2453) | dafresh-unanswered-clock | ACMP-11 |
-| [AcmpFresh.OtherRepliesDoNotRefresh](../tests/test_acmp.cpp#L2669) | dafresh-state-reply-demand; dafresh-incompatible-refresh | ACMP-11, ACMP-08 |
-| [AcmpFresh.QueryPorts](../tests/test_acmp.cpp#L2570) | dafresh-query-calls-timer; dafresh-query-calls-publish; dafresh-query-calls-srp; dafresh-query-source-twice; dafresh-query-clock-twice | ACMP-11, PORT-01 |
-| [AcmpFresh.SourceAndInterfaceIsolation](../tests/test_acmp.cpp#L2684) | dafresh-wrong-source; r630-3-listener-writes-source-zero | ACMP-11 |
-| [AcmpFresh.StaleProbe](../tests/test_acmp.cpp#L2459) | dafresh-expiry-equality | ACMP-11 |
-| [AcmpFresh.StaleProbeAfterInvalidAddressWrap](../tests/test_acmp.cpp#L2488) | g-expiry-skipped-invalid-da | ACMP-11 |
-| [AcmpFresh.StaleProbeAfterListenerWrap](../tests/test_acmp.cpp#L2471) | g-expiry-skipped-with-listener | ACMP-11 |
-| [AcmpFresh.WindowEdge](../tests/test_acmp.cpp#L2505) | dafresh-inclusive-edge | ACMP-11 |
-| [AcmpFresh.WindowRange](../tests/test_acmp.cpp#L2631) | dafresh-half-range; dafresh-range-wipes-instance; dafresh-range-calls-clock | ACMP-11, PORT-01 |
-| [AcmpFresh.WithinWindowAndRefresh](../tests/test_acmp.cpp#L2521) | dafresh-no-renewal; dafresh-answer-stamped-before-send | ACMP-11 |
-| [AcmpFresh.ZeroWindow](../tests/test_acmp.cpp#L2616) | x-zero-never-expires; dafresh-zero-blocks-listener | ACMP-11 |
-| [AcmpOwed.AnsweredOnlyBindAlsoWaitsForTwoSlots](../tests/test_acmp.cpp#L3286) | owed-answered-bind-takes-one-slot | ACMP-12 |
-| [AcmpOwed.AnsweredProbeEndsTheHoldOfItsRetry](../tests/test_acmp.cpp#L3638) | owed-answer-keeps-the-hold | ACMP-12, ACMP-09 |
-| [AcmpOwed.BindDeclinedBehindTheFullSetHoldsNoProbe](../tests/test_acmp.cpp#L3306) | owed-bind-wait-set-at-full; owed-hold-whenever-full | ACMP-12, ACMP-09 |
-| [AcmpOwed.BindToAnotherTalkerEndsTheHoldOfTheProbeItReplaces](../tests/test_acmp.cpp#L3411) | owed-rebind-keeps-the-hold; owed-hold-whenever-full | ACMP-12, ACMP-09 |
-| [AcmpOwed.CommandOfferedAfterTheTakenBindDelaysTheHeldRetry](../tests/test_acmp.cpp#L3673) | owed-held-probe-owed-at-the-poll | ACMP-12, ACMP-09 |
-| [AcmpOwed.DeclinedBindIsAnsweredAfterTheHold](../tests/test_acmp.cpp#L3058) | owed-bind-rx-drop-restored; owed-bind-answer-lost-after-decline | ACMP-12, ACMP-03 |
-| [AcmpOwed.DeclinedGetTxStateIsAnsweredAfterTheHold](../tests/test_acmp.cpp#L3093) | owed-get-tx-state-drop-restored; owed-get-tx-state-answer-lost-after-decline | ACMP-12, ACMP-08 |
-| [AcmpOwed.DeclinedUnbindChangesNothingUntilItIsTaken](../tests/test_acmp.cpp#L2974) | owed-decline-uncounted; owed-listener-acts-then-declines; owed-unbind-rx-drop-restored | ACMP-12, ACMP-03 |
-| [AcmpOwed.DeferredBindAtTheDocumentedMarginMeetsItsTimeout](../tests/test_acmp.cpp#L3229) | owed-timer-probe-not-held; owed-hold-skips-retry; owed-bind-wait-unset | ACMP-12, ACMP-09 |
-| [AcmpOwed.DeferredBindWaitsForTwoSlotsAndLosesNoProbe](../tests/test_acmp.cpp#L3131) | acmp-probe-before-response; owed-bind-one-slot; owed-bind-owes-one; owed-bind-answer-lost-after-decline | ACMP-12, ACMP-09 |
-| [AcmpOwed.GatedPortBudgetsOnePassPerProbeOwedAhead](../tests/test_acmp.cpp#L3463) | owed-ready-ignores-full; owed-ready-one-slot | ACMP-12, PORT-01 |
-| [AcmpOwed.HeldEgressDefersTheCommandBehindTheOwedSet](../tests/test_acmp.cpp#L2900) | acmp-full-queue-acts; owed-listener-drop-restored; owed-decline-uncounted; owed-get-rx-state-drop-restored; owed-deferred-answer-error-status | ACMP-12, ACMP-09 |
-| [AcmpOwed.HoldEndsWithTheLastHeldProbe](../tests/test_acmp.cpp#L3246) | owed-timer-probe-not-held; owed-hold-skips-retry; owed-bind-wait-unset; owed-bind-wait-kept; owed-hold-uncounted; owed-held-flag-kept; owed-probe-held-never-set; owed-hold-whenever-full | ACMP-12, ACMP-09 |
-| [AcmpOwed.KeptBacklogWithinTheDocumentedBudgetMeetsItsTimeout](../tests/test_acmp.cpp#L3550) | owed-timer-probe-not-held; owed-bind-wait-unset | ACMP-12, ACMP-09 |
-| [AcmpOwed.KeptCommandsBehindSevenOwedLeaveOnePassSooner](../tests/test_acmp.cpp#L3579) | owed-bind-wait-only-on-a-second-decline | ACMP-12, ACMP-09 |
-| [AcmpOwed.KeptCommandsLeaveOnePassPerFrameOwedAheadOfThem](../tests/test_acmp.cpp#L3499) | acmp-rebind-same-reprobes; owed-timer-probe-not-held; owed-bind-wait-unset | ACMP-12, ACMP-09 |
-| [AcmpOwed.OnlyOwnCommandsAreDeclined](../tests/test_acmp.cpp#L3035) | owed-malformed-declined; owed-served-reported-declined; owed-declines-every-frame; owed-declines-foreign-listener; owed-declines-foreign-talker | ACMP-12, ACMP-02 |
-| [AcmpOwed.OnlyTimerProbesAreHeldBesideTheWaitingBind](../tests/test_acmp.cpp#L3328) | owed-hold-widened-to-second-no-resp; owed-hold-widened-to-every-timer | ACMP-12, ACMP-09 |
-| [AcmpOwed.OwedSetIsEightFramesOfEightyBytes](../tests/test_acmp.cpp#L3280) | owed-entry-widened | ACMP-12 |
-| [AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind](../tests/test_acmp.cpp#L3162) | owed-timer-probe-not-held; owed-hold-skips-delay; owed-hold-skips-retry; owed-held-probe-lost; owed-bind-wait-unset; owed-bind-wait-kept; owed-hold-uncounted; owed-hold-rearmed-late; owed-probe-held-never-set; owed-hold-scan-skips-the-last-sink; owed-hold-at-seven; acmp-owed-probe-no-resp-2s | ACMP-12, ACMP-09 |
-| [AcmpOwed.ReadyPredicateMatchesTheOwedBound](../tests/test_acmp.cpp#L3000) | owed-room-off-by-one; owed-ready-ignores-full; owed-ready-ignores-reentry; owed-ready-off-by-one; owed-reentry-taken; owed-served-reported-declined; owed-ready-one-slot; owed-bind-one-slot; owed-bind-owes-one | ACMP-12, PORT-01 |
-| [AcmpOwed.RefusedPollLeavesTheBindWaitingAndItsHold](../tests/test_acmp.cpp#L3361) | owed-bind-one-slot; owed-timer-probe-not-held; owed-hold-rearmed-late; owed-bind-wait-cleared-by-refused-poll; owed-refused-poll-drops-the-frame | ACMP-12, ACMP-09 |
-| [AcmpOwed.SameTalkerRebindKeepsTheHeldProbe](../tests/test_acmp.cpp#L3437) | owed-same-talker-rebind-cancels-the-hold | ACMP-12, ACMP-09 |
-| [AcmpOwed.TalkerCommandsBehindTheOwedSetAreAnsweredInTime](../tests/test_acmp.cpp#L2929) | owed-talker-drop-restored; owed-talker-acts-then-declines; owed-probe-tx-drop-restored; owed-disconnect-tx-drop-restored; owed-get-tx-connection-drop-restored | ACMP-12, ACMP-08 |
+| [AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates](../tests/test_acmp_expiry.cpp#L648) | expiry-lowest-sink-first; expiry-retry-with-its-own-sequence | ACMP-15 |
+| [AcmpFresh.ClockWrap](../tests/test_acmp.cpp#L2601) | dafresh-absolute-clock | ACMP-11 |
+| [AcmpFresh.ConfiguredWindow](../tests/test_acmp.cpp#L2610) | dafresh-fixed-window | ACMP-11 |
+| [AcmpFresh.DeferredAnswer](../tests/test_acmp.cpp#L2650) | dafresh-refused-answer | ACMP-11, ACMP-09 |
+| [AcmpFresh.FailedAllocationAnswer](../tests/test_acmp.cpp#L2664) | dafresh-only-success | ACMP-11, ACMP-08 |
+| [AcmpFresh.FreshProbeAfterListenerWithdrawal](../tests/test_acmp.cpp#L2553) | r630-3-withdrawal-clears-probe | ACMP-11 |
+| [AcmpFresh.InitClearsListener](../tests/test_acmp.cpp#L2563) | r630-3-init-keeps-listener | ACMP-11 |
+| [AcmpFresh.InputGuardsAndReentry](../tests/test_acmp.cpp#L2696) | dafresh-wrong-interface; r630-3-listener-bound-off-by-one; r630-3-declaring-bound-off-by-one; r630-3-declaring-no-entry-guard; r630-3-listener-no-entry-guard; dafresh-listener-calls-clock | ACMP-11, PORT-01 |
+| [AcmpFresh.InvalidAddress](../tests/test_acmp.cpp#L2591) | dafresh-ignore-address | ACMP-11 |
+| [AcmpFresh.ListenerInterfaceMismatch](../tests/test_acmp.cpp#L2545) | r630-3-listener-range-only | ACMP-11 |
+| [AcmpFresh.ListenerWithdrawalAndReset](../tests/test_acmp.cpp#L2717) | dafresh-reset-retains-demand; dafresh-reset-retains-timestamp | ACMP-11 |
+| [AcmpFresh.ListenerWithoutProbe](../tests/test_acmp.cpp#L2536) | dafresh-listener-needs-probe; dafresh-listener-rejects-asking-failed | ACMP-11 |
+| [AcmpFresh.NoProbe](../tests/test_acmp.cpp#L2456) | dafresh-unanswered-clock | ACMP-11 |
+| [AcmpFresh.OtherRepliesDoNotRefresh](../tests/test_acmp.cpp#L2672) | dafresh-state-reply-demand; dafresh-incompatible-refresh | ACMP-11, ACMP-08 |
+| [AcmpFresh.QueryPorts](../tests/test_acmp.cpp#L2573) | dafresh-query-calls-timer; dafresh-query-calls-publish; dafresh-query-calls-srp; dafresh-query-source-twice; dafresh-query-clock-twice | ACMP-11, PORT-01 |
+| [AcmpFresh.SourceAndInterfaceIsolation](../tests/test_acmp.cpp#L2687) | dafresh-wrong-source; r630-3-listener-writes-source-zero | ACMP-11 |
+| [AcmpFresh.StaleProbe](../tests/test_acmp.cpp#L2462) | dafresh-expiry-equality | ACMP-11 |
+| [AcmpFresh.StaleProbeAfterInvalidAddressWrap](../tests/test_acmp.cpp#L2491) | g-expiry-skipped-invalid-da | ACMP-11 |
+| [AcmpFresh.StaleProbeAfterListenerWrap](../tests/test_acmp.cpp#L2474) | g-expiry-skipped-with-listener | ACMP-11 |
+| [AcmpFresh.WindowEdge](../tests/test_acmp.cpp#L2508) | dafresh-inclusive-edge | ACMP-11 |
+| [AcmpFresh.WindowRange](../tests/test_acmp.cpp#L2634) | dafresh-half-range; dafresh-range-wipes-instance; dafresh-range-calls-clock | ACMP-11, PORT-01 |
+| [AcmpFresh.WithinWindowAndRefresh](../tests/test_acmp.cpp#L2524) | dafresh-no-renewal; dafresh-answer-stamped-before-send | ACMP-11 |
+| [AcmpFresh.ZeroWindow](../tests/test_acmp.cpp#L2619) | x-zero-never-expires; dafresh-zero-blocks-listener | ACMP-11 |
+| [AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld](../tests/test_acmp.cpp#L3247) | owed-timer-probe-not-held; owed-hold-skips-retry; owed-full-set-holds-no-probe; owed-bind-wait-unset; owed-hold-uncounted; owed-held-flag-kept; owed-probe-held-never-set; owed-hold-ignores-the-waiting-bind | ACMP-12, ACMP-09 |
+| [AcmpOwed.ARetryBehindTheFullSetIsHeldAndFollowsTheDeclinedBind](../tests/test_acmp.cpp#L3307) | owed-full-set-holds-no-probe; owed-bind-wait-set-at-full | ACMP-12, ACMP-09 |
+| [AcmpOwed.AnsweredOnlyBindAlsoWaitsForTwoSlots](../tests/test_acmp.cpp#L3287) | owed-answered-bind-takes-one-slot | ACMP-12 |
+| [AcmpOwed.AnsweredProbeEndsTheHoldOfItsRetry](../tests/test_acmp.cpp#L3642) | owed-answer-keeps-the-hold | ACMP-12, ACMP-09 |
+| [AcmpOwed.BindToAnotherTalkerEndsTheHoldOfTheProbeItReplaces](../tests/test_acmp.cpp#L3413) | owed-rebind-keeps-the-hold | ACMP-12, ACMP-09 |
+| [AcmpOwed.CommandOfferedAfterTheTakenBindDelaysTheHeldRetry](../tests/test_acmp.cpp#L3677) | owed-held-probe-owed-at-the-poll | ACMP-12, ACMP-09 |
+| [AcmpOwed.DeclinedBindIsAnsweredAfterTheHold](../tests/test_acmp.cpp#L3061) | owed-bind-rx-drop-restored; owed-bind-answer-lost-after-decline | ACMP-12, ACMP-03 |
+| [AcmpOwed.DeclinedGetTxStateIsAnsweredAfterTheHold](../tests/test_acmp.cpp#L3096) | owed-get-tx-state-drop-restored; owed-get-tx-state-answer-lost-after-decline | ACMP-12, ACMP-08 |
+| [AcmpOwed.DeclinedUnbindChangesNothingUntilItIsTaken](../tests/test_acmp.cpp#L2977) | owed-decline-uncounted; owed-listener-acts-then-declines; owed-unbind-rx-drop-restored | ACMP-12, ACMP-03 |
+| [AcmpOwed.DeferredBindAtTheDocumentedMarginMeetsItsTimeout](../tests/test_acmp.cpp#L3230) | owed-timer-probe-not-held; owed-hold-skips-retry; owed-bind-wait-unset | ACMP-12, ACMP-09 |
+| [AcmpOwed.DeferredBindWaitsForTwoSlotsAndLosesNoProbe](../tests/test_acmp.cpp#L3134) | acmp-probe-before-response; owed-bind-one-slot; owed-bind-owes-one; owed-bind-answer-lost-after-decline | ACMP-12, ACMP-09 |
+| [AcmpOwed.GatedPortBudgetsOnePassPerProbeOwedAhead](../tests/test_acmp.cpp#L3468) | owed-ready-ignores-full; owed-ready-one-slot | ACMP-12, PORT-01 |
+| [AcmpOwed.HeldEgressDefersTheCommandBehindTheOwedSet](../tests/test_acmp.cpp#L2903) | acmp-full-queue-acts; owed-listener-drop-restored; owed-decline-uncounted; owed-get-rx-state-drop-restored; owed-deferred-answer-error-status | ACMP-12, ACMP-09 |
+| [AcmpOwed.KeptBacklogWithinTheDocumentedBudgetMeetsItsTimeout](../tests/test_acmp.cpp#L3554) | owed-timer-probe-not-held; owed-bind-wait-unset | ACMP-12, ACMP-09 |
+| [AcmpOwed.KeptCommandsBehindSevenOwedLeaveOnePassSooner](../tests/test_acmp.cpp#L3583) | owed-bind-wait-only-on-a-second-decline | ACMP-12, ACMP-09 |
+| [AcmpOwed.KeptCommandsLeaveOnePassPerFrameOwedAheadOfThem](../tests/test_acmp.cpp#L3504) | acmp-rebind-same-reprobes; owed-timer-probe-not-held; owed-bind-wait-unset | ACMP-12, ACMP-09 |
+| [AcmpOwed.OnlyOwnCommandsAreDeclined](../tests/test_acmp.cpp#L3038) | owed-malformed-declined; owed-served-reported-declined; owed-declines-every-frame; owed-declines-foreign-listener; owed-declines-foreign-talker | ACMP-12, ACMP-02 |
+| [AcmpOwed.OnlyTimerProbesAreHeldBesideTheWaitingBind](../tests/test_acmp.cpp#L3330) | owed-hold-widened-to-second-no-resp; owed-hold-widened-to-every-timer | ACMP-12, ACMP-09 |
+| [AcmpOwed.OwedSetIsEightFramesOfEightyBytes](../tests/test_acmp.cpp#L3281) | owed-entry-widened | ACMP-12 |
+| [AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind](../tests/test_acmp.cpp#L3164) | owed-timer-probe-not-held; owed-hold-skips-delay; owed-hold-skips-retry; owed-bind-wait-unset; owed-bind-wait-kept; owed-hold-uncounted; owed-hold-rearmed-late; owed-hold-at-seven; owed-hold-ignores-the-waiting-bind; acmp-owed-probe-no-resp-2s | ACMP-12, ACMP-09 |
+| [AcmpOwed.ReadyPredicateMatchesTheOwedBound](../tests/test_acmp.cpp#L3003) | owed-room-off-by-one; owed-ready-ignores-full; owed-ready-ignores-reentry; owed-ready-off-by-one; owed-reentry-taken; owed-served-reported-declined; owed-ready-one-slot; owed-bind-one-slot; owed-bind-owes-one | ACMP-12, PORT-01 |
+| [AcmpOwed.RefusedPollLeavesTheBindWaitingAndItsHold](../tests/test_acmp.cpp#L3363) | owed-bind-one-slot; owed-timer-probe-not-held; owed-hold-rearmed-late; owed-bind-wait-cleared-by-refused-poll; owed-refused-poll-drops-the-frame | ACMP-12, ACMP-09 |
+| [AcmpOwed.SameTalkerRebindKeepsTheHeldProbe](../tests/test_acmp.cpp#L3442) | owed-same-talker-rebind-cancels-the-hold | ACMP-12, ACMP-09 |
+| [AcmpOwed.TalkerCommandsBehindTheOwedSetAreAnsweredInTime](../tests/test_acmp.cpp#L2932) | owed-talker-drop-restored; owed-talker-acts-then-declines; owed-probe-tx-drop-restored; owed-disconnect-tx-drop-restored; owed-get-tx-connection-drop-restored | ACMP-12, ACMP-08 |
 | [AcmpSaved.ABindDoesNotCompareItsRecordAgainAfterItsResponse](../tests/test_acmp_saved.cpp#L127) | record-mark-cleared-at-completion-only | ACMP-13, ACMP-14 |
 | [AcmpSaved.AnExpiryDoesNotCompareTheRecordsOfTheSinksItSendsFor](../tests/test_acmp_saved.cpp#L97) | record-mark-at-a-delay-expiry | ACMP-13 |
 | [AcmpSaved.EachSinksBindingIsSavedFromEitherInterface](../tests/test_acmp_saved.cpp#L76) | record-mark-lost-on-another-interface-at-bind; record-mark-lost-on-another-interface-at-unbind; record-mark-in-two-words; record-saves-in-two-words | ACMP-13, ACMP-14 |
@@ -248,4 +248,4 @@ In the `AcmpOwed` fixture, `pass()` is one pass of the port the [ACMP owed bound
 | [MaapCore.UniformDrawRejectsIncompleteBucket](../tests/test_maap.cpp#L209) | maap-biased-random-bucket | MAAP-02 |
 | [MaapCore.ZeroSourcePeer](../tests/test_maap.cpp#L271) | maap-zero-source-refused; maap-zero-source-late-defend-ignored; maap-zero-source-probing-announce-ignored | MAAP-01, MAAP-03 |
 | [MaapDebug.SynchronousExpiryAsserts](../tests/test_maap_debug.cpp#L9) | maap-debug-no-assert | PORT-01 |
-| [Wire.W1PutBeWritesTheLowBytesMostSignificantFirst](../tests/test_acmp.cpp#L3730) | wire-put-be-skips-an-odd-field-first-byte; wire-put-be-writes-past-an-odd-field | ACMP-02 |
+| [Wire.W1PutBeWritesTheLowBytesMostSignificantFirst](../tests/test_acmp.cpp#L3734) | wire-put-be-skips-an-odd-field-first-byte; wire-put-be-writes-past-an-odd-field | ACMP-02 |

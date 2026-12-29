@@ -431,8 +431,6 @@ struct acmp {
 	uint32_t now;
 	bool timer_armed[ACMP_MAX_INTERFACES];
 	uint32_t timer_at[ACMP_MAX_INTERFACES];
-	// REQ: ACMP-15
-	uint32_t left_if;
 	// REQ: ACMP-13
 	uint32_t dirty[ACMP_DIRTY_WORDS];
 	uint32_t dirty_if;
@@ -451,7 +449,6 @@ struct acmp {
 	uint32_t impossible;                    // Milan v1.2 Table 5.30; Milan v1.2 Table 5.54
 	// REQ: ACMP-12
 	uint32_t busy_declined;
-	uint32_t probes_lost;
 	uint32_t probes_held;
 	uint32_t deferred_sends;
 	uint32_t reentries;

@@ -219,7 +219,7 @@
   },
   {
     "id": "ACMP-12",
-    "text": "Answer every received command: with all ACMP_OWED_MAX frames owed, decline each command addressed to this entity, and each BIND_RX while fewer than two owed slots are free, to the caller before any state change or port call, and serve it when delivered again; while a BIND_RX declined with one slot free waits for the next accepted owed frame, hold each timer probe, and no other expiry, instead of owing it, and never lose a held probe; take every other frame.",
+    "text": "Answer every received command: with all ACMP_OWED_MAX frames owed, decline each command addressed to this entity, and each BIND_RX while fewer than two owed slots are free, to the caller before any state change or port call, and serve it when delivered again; while every slot is owed, or a BIND_RX declined with one slot free waits for the next accepted owed frame, hold each timer probe, and no other expiry, instead of owing it, and never lose a held probe; take every other frame.",
     "clauses": [
       {
         "text": "IEEE 1722.1-2021 8.2.4 and 8.2.5, Tables 8-1 and 8-3",
@@ -241,7 +241,7 @@
   },
   {
     "id": "ACMP-15",
-    "text": "In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. After a call that left due timers, the interface's next call holds each probe that finds the owed set full instead of losing it.",
+    "text": "In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. Hold a probe that is served while every owed slot is taken, whichever interface took them, until a slot is free: its sink's timeouts wait with it, so while the owed set is full at every call that sink reports no timeout.",
     "clauses": [
       {
         "text": "Local expiry contract",

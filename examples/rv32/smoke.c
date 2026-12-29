@@ -348,13 +348,13 @@ static int acmp_owed_smoke(void)
     wire_put_be(frame + 62, ACMP_OWED_MAX + 1, 2);
     CHECK(acmp_poll(&core) && !acmp_rx_ready(&core) && !acmp_rx(&core, 0, frame, sizeof frame), 97);
     CHECK(acmp_poll(&core) && acmp_rx_ready(&core) && acmp_rx(&core, 0, frame, sizeof frame), 98);
-    CHECK(core.busy_declined == 2 && core.owed_count == ACMP_OWED_MAX && core.probes_lost == 0, 99);
+    CHECK(core.busy_declined == 2 && core.owed_count == ACMP_OWED_MAX, 99);
     for (unsigned n = 0; n < ACMP_OWED_MAX && core.owed_count > 2 && acmp_poll(&core); ++n) {
     }
     CHECK(core.owed_count == 2 && p.io.sends == ACMP_OWED_MAX + 1, 95);
     CHECK(p.io.frame[15] == 11 && wire_be16(p.io.frame + 62) == ACMP_OWED_MAX && (p.io.frame[16] >> 3) == 0, 96);
     CHECK(acmp_poll(&core) && p.io.frame[15] == 7 && wire_be16(p.io.frame + 62) == ACMP_OWED_MAX + 1, 100);
-    CHECK(!acmp_poll(&core) && p.io.frame[15] == 0 && core.probes_lost == 0, 101);
+    CHECK(!acmp_poll(&core) && p.io.frame[15] == 0, 101);
     frame[15] = 10;
     egress(&p, false);
     for (unsigned k = 0; k < ACMP_OWED_MAX; ++k) {
@@ -375,7 +375,7 @@ static int acmp_owed_smoke(void)
     owed_pass(&core, &p, bind_rx, &keeping);
     CHECK(!keeping && core.owed_count == ACMP_OWED_MAX && core.sinks[1].bound && core.sinks[0].probe_held, 105);
     for (unsigned n = 0; n < 4 * ACMP_OWED_MAX && core.owed_count != 0; ++n) owed_pass(&core, &p, bind_rx, &keeping);
-    CHECK(core.owed_count == 0 && p.logged == ACMP_OWED_MAX + 3 && core.probes_lost == 0 && core.probes_held == 2, 106);
+    CHECK(core.owed_count == 0 && p.logged == ACMP_OWED_MAX + 3 && core.probes_held == 2, 106);
     CHECK(p.msg[ACMP_OWED_MAX] == 7 && p.uid[ACMP_OWED_MAX] == 1 && p.sent_at[ACMP_OWED_MAX] - released == ACMP_OWED_MAX + 1, 107);
     CHECK(p.msg[ACMP_OWED_MAX + 1] == 0 && p.uid[ACMP_OWED_MAX + 1] == 1, 108);
     CHECK(p.msg[ACMP_OWED_MAX + 2] == 0 && p.uid[ACMP_OWED_MAX + 2] == 0 && core.sinks[0].state == ACMP_PRB_W_RESP2, 109);

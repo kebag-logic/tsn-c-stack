@@ -1192,23 +1192,26 @@ TEST_F(AcmpCore, A19AFullQueueDeclinesTheCommandBeforeItActs) {
 }
 
 // REQ: ACMP-09
-TEST_F(AcmpCore, A19AProbeWithoutRoomIsLostAndRecovered) {
+TEST_F(AcmpCore, A19AProbeWithoutRoomWaitsForItsSlot) {
     to_state(0, ACMP_PRB_W_DELAY);
     fk.room = false;
     for (unsigned k = 0; k < ACMP_OWED_MAX; ++k) {
         rx(command(spec::MSG_GET_RX_STATE_COMMAND, 1, 0, 0, kCtl2));
     }
     fire(0);
-    EXPECT_TRUE(a.probes_lost == 1u && a.sinks[0].state == ACMP_PRB_W_RESP && a.sinks[0].timer == ACMP_TIMER_NO_RESP)
-        << "A19 a probe the full queue cannot take is lost and counted; TMR_NO_RESP will send its duplicate";
+    EXPECT_TRUE(a.probes_held == 1u && a.sinks[0].probe_held && a.sinks[0].state == ACMP_PRB_W_DELAY &&
+                a.sinks[0].timer == ACMP_TIMER_DELAY && a.sinks[0].timer_deadline == fk.now + 1u)
+        << "A19 a probe the full queue cannot take is held and counted, its timer re-armed 1 ms on";
     fk.room = true;
     for (unsigned k = 0; k < ACMP_OWED_MAX; ++k) {
         static_cast<void>(acmp_poll(&a));
     }
     fk.clear();
     fire(0);
-    EXPECT_TRUE(fk.sent.size() == 1u && last().msg == spec::MSG_PROBE_TX_COMMAND && last().seq == a.sinks[0].probe_seq)
-        << "A19 and it does";
+    EXPECT_TRUE(fk.sent.size() == 1u && last().msg == spec::MSG_PROBE_TX_COMMAND && last().seq == a.sinks[0].probe_seq &&
+                a.sinks[0].state == ACMP_PRB_W_RESP && !a.sinks[0].probe_retried &&
+                a.sinks[0].timer_deadline == fk.now + spec::TMR_NO_RESP_MS)
+        << "A19 it leaves once a slot is free, as the first probe, and its timeout runs from there";
 }
 
 // REQ: ACMP-09
@@ -3143,7 +3146,6 @@ TEST_F(AcmpOwed, DeferredBindWaitsForTwoSlotsAndLosesNoProbe) {
     EXPECT_TRUE(held.empty() && a.owed_count == ACMP_OWED_MAX && a.sinks[1].bound)
         << "with two free owed slots the BIND_RX is taken, and its answer and probe are both owed";
     drain();
-    EXPECT_EQ(a.probes_lost, 0u) << "a deferred binding loses no probe";
     const Sent* s = answer(spec::MSG_BIND_RX_RESPONSE, 0x7908);
     ASSERT_TRUE(s != nullptr) << "the deferred BIND_RX is answered";
     EXPECT_LE(s->at - arrival, kCommandTimeoutMs) << "the deferred BIND_RX answer leaves within 200 ms";
@@ -3185,7 +3187,6 @@ TEST_F(AcmpOwed, ProbesFallingDueInTheDrainWaitForTheDeferredBind) {
             << "the deferred BIND_RX is answered in pass ACMP_OWED_MAX + 1 though other probes fall due";
         EXPECT_EQ(position(s), ACMP_OWED_MAX) << "no held probe leaves ahead of the deferred BIND_RX answer";
         EXPECT_LE(s->at - arrival, kCommandTimeoutMs) << "the BIND_RX answer still leaves within 200 ms";
-        EXPECT_EQ(a.probes_lost, 0u) << "no probe held for the deferred BIND_RX is lost";
         ASSERT_EQ(fk.sent.size(), ACMP_OWED_MAX + 2u + c.behind + others.size())
             << "the owed frames, the BIND_RX answer and its probe, and every held probe leave";
         Pdu own = read(fk.sent[ACMP_OWED_MAX + 1u].bytes.data());
@@ -3237,13 +3238,13 @@ TEST_F(AcmpOwed, DeferredBindAtTheDocumentedMarginMeetsItsTimeout) {
         ASSERT_TRUE(s != nullptr) << "the BIND_RX deferred for the margin hold is answered";
         EXPECT_EQ(s->at - arrival, kCommandTimeoutMs)
             << "a 191 ms hold leaves the deferred BIND_RX exactly the documented passes of its 200 ms timeout";
-        EXPECT_TRUE(a.probes_lost == 0u && a.probes_held != 0u && fk.sent.size() == ACMP_OWED_MAX + 2u + retries)
+        EXPECT_TRUE(a.probes_held != 0u && fk.sent.size() == ACMP_OWED_MAX + 2u + retries)
             << "at the margin every probe falling due is held and sent, none lost";
     }
 }
 
 // REQ: ACMP-12, ACMP-09
-TEST_F(AcmpOwed, HoldEndsWithTheLastHeldProbe) {
+TEST_F(AcmpOwed, AFullSetHoldsARetryWithNoOtherProbeHeld) {
     sinks_on_one_interface(3u);
     retries_due(2u, 1u, 1u);
     Adp here;
@@ -3267,13 +3268,13 @@ TEST_F(AcmpOwed, HoldEndsWithTheLastHeldProbe) {
         << "a held probe whose talker departs is dropped with the probing it belonged to";
     drain();
     ASSERT_TRUE(held.empty() && a.owed_count == 0u && a.sinks[1].bound) << "the deferred BIND_RX was taken";
-    ASSERT_TRUE(a.sinks[1].state == ACMP_PRB_W_RESP && a.probes_lost == 0u) << "the new binding's first probe left";
+    ASSERT_TRUE(a.sinks[1].state == ACMP_PRB_W_RESP) << "the new binding's first probe left";
     fill(0x7C00);
     fk.now = a.sinks[1].timer_deadline;
     acmp_timer_expired(&a, 0);
-    EXPECT_TRUE(a.probes_lost == 1u && a.probes_held == 1u && !a.sinks[1].probe_held &&
-                a.sinks[1].state == ACMP_PRB_W_RESP2)
-        << "with no probe held and no BIND_RX waiting, a retry that finds every slot owed is lost and counted";
+    EXPECT_TRUE(a.probes_held == 2u && !a.bind_waiting && a.sinks[1].probe_held && a.sinks[1].state == ACMP_PRB_W_RESP &&
+                a.sinks[1].timer_deadline == fk.now + 1u)
+        << "with no probe held and no BIND_RX waiting, a retry that finds every slot owed is held all the same";
 }
 
 // REQ: ACMP-12
@@ -3303,7 +3304,7 @@ TEST_F(AcmpOwed, AnsweredOnlyBindAlsoWaitsForTwoSlots) {
 }
 
 // REQ: ACMP-12, ACMP-09
-TEST_F(AcmpOwed, BindDeclinedBehindTheFullSetHoldsNoProbe) {
+TEST_F(AcmpOwed, ARetryBehindTheFullSetIsHeldAndFollowsTheDeclinedBind) {
     sinks_on_one_interface(3u);
     retries_due(2u, 1u, 1u);
     fk.now = a.sinks[2].timer_deadline - 10u;
@@ -3314,14 +3315,15 @@ TEST_F(AcmpOwed, BindDeclinedBehindTheFullSetHoldsNoProbe) {
     EXPECT_FALSE(a.bind_waiting) << "a BIND_RX declined with no slot free does not set bind_waiting";
     fk.now = a.sinks[2].timer_deadline;
     acmp_timer_expired(&a, 0);
-    EXPECT_TRUE(!a.sinks[2].probe_held && a.probes_held == 0u && a.probes_lost == 1u &&
-                a.sinks[2].state == ACMP_PRB_W_RESP2 && a.sinks[2].timer == ACMP_TIMER_NO_RESP &&
-                a.sinks[2].timer_deadline == fk.now + spec::TMR_NO_RESP_MS)
-        << "a retry falling due while a BIND_RX waits behind the full set is lost and counted, and its timeout runs";
+    EXPECT_TRUE(a.sinks[2].probe_held && a.probes_held == 1u && a.sinks[2].state == ACMP_PRB_W_RESP &&
+                a.sinks[2].timer == ACMP_TIMER_NO_RESP && a.sinks[2].timer_deadline == fk.now + 1u)
+        << "a retry falling due while a BIND_RX waits behind the full set is held by the full set itself";
     release_after_hold();
     const Sent* s = answer(spec::MSG_BIND_RX_RESPONSE, 0x7E88);
     ASSERT_TRUE(s != nullptr) << "the BIND_RX declined behind the full set is answered after the egress returns";
     EXPECT_EQ(position(s), ACMP_OWED_MAX) << "the BIND_RX answer leaves right after the eight frames owed ahead of it";
+    EXPECT_EQ(probes_from(ACMP_OWED_MAX + 1u), (std::vector<unsigned>{1u, 2u}))
+        << "the new binding's probe follows the answer, and the held retry follows both, once";
 }
 
 // REQ: ACMP-12, ACMP-09
@@ -3401,7 +3403,7 @@ TEST_F(AcmpOwed, RefusedPollLeavesTheBindWaitingAndItsHold) {
         EXPECT_EQ(s->at - released, ACMP_OWED_MAX + 1u + 1u) << "one refused poll delays the kept BIND_RX one pass";
         ASSERT_EQ(fk.sent.size(), ACMP_OWED_MAX + 3u) << "the owed frames, the BIND_RX answer, its probe and the retry leave";
         Pdu q = read(fk.sent.back().bytes.data());
-        EXPECT_TRUE(q.msg == spec::MSG_PROBE_TX_COMMAND && q.listener_uid == 2u && a.probes_lost == 0u &&
+        EXPECT_TRUE(q.msg == spec::MSG_PROBE_TX_COMMAND && q.listener_uid == 2u &&
                     !a.sinks[2].probe_held)
             << "the retry held through the refused poll leaves after the deferred binding's frames, not lost";
     }
@@ -3429,8 +3431,11 @@ TEST_F(AcmpOwed, BindToAnotherTalkerEndsTheHoldOfTheProbeItReplaces) {
     EXPECT_TRUE(held.empty() && a.sinks[2].binding.talker_entity_id == kTkA && a.sinks[2].state == ACMP_PRB_W_RESP &&
                 !a.sinks[2].probe_held)
         << "a BIND_RX to another talker ends the hold of the probe it replaces";
-    EXPECT_TRUE(a.probes_lost == 1u && !a.sinks[3].probe_held && a.sinks[3].state == ACMP_PRB_W_RESP2)
-        << "with nothing held and no BIND_RX waiting, the next retry that finds every slot owed is lost";
+    EXPECT_TRUE(!a.bind_waiting && a.sinks[3].probe_held && a.sinks[3].state == ACMP_PRB_W_RESP)
+        << "with no other probe held and no BIND_RX waiting, the next retry that finds every slot owed is held";
+    drain();
+    ASSERT_TRUE(!fk.sent.empty() && a.sinks[3].state == ACMP_PRB_W_RESP2) << "that retry leaves once a slot is free";
+    EXPECT_EQ(probes_from(fk.sent.size() - 1u), std::vector<unsigned>{3u}) << "that retry leaves last";
 }
 
 // REQ: ACMP-12, ACMP-09
@@ -3456,7 +3461,7 @@ TEST_F(AcmpOwed, SameTalkerRebindKeepsTheHeldProbe) {
                 a.sinks[2].timer_held)
         << "a BIND_RX to the same talker keeps the held probe, which is owed once a slot is free";
     drain();
-    EXPECT_EQ(a.probes_lost, 0u) << "the probe held through the same-talker rebind is not lost";
+    EXPECT_EQ(probes_from(fk.sent.size() - 1u), std::vector<unsigned>{2u}) << "the probe held through the same-talker rebind leaves";
 }
 
 // REQ: ACMP-12, PORT-01
@@ -3487,7 +3492,7 @@ TEST_F(AcmpOwed, GatedPortBudgetsOnePassPerProbeOwedAhead) {
     }
     const Sent* s = answer(spec::MSG_BIND_RX_RESPONSE, 0x7C08);
     ASSERT_TRUE(s != nullptr) << "the BIND_RX the gated port waited to offer is answered";
-    EXPECT_TRUE(a.busy_declined == 0u && a.probes_held == 0u && !a.bind_waiting && a.probes_lost == 0u)
+    EXPECT_TRUE(a.busy_declined == 0u && a.probes_held == 0u && !a.bind_waiting)
         << "a port that tests acmp_rx_ready gives the core no sign of the waiting frame: nothing is declined or held";
     EXPECT_EQ(s->at - released, ACMP_OWED_MAX + 1u + others.size())
         << "each timer probe owed while the frame waits delays it one pass, one per sink";
@@ -3543,7 +3548,6 @@ TEST_F(AcmpOwed, KeptCommandsLeaveOnePassPerFrameOwedAheadOfThem) {
     std::vector<unsigned> probed = probes_from(ACMP_OWED_MAX + f);
     std::sort(probed.begin(), probed.end());
     EXPECT_EQ(probed, others) << "each held probe leaves once behind the kept commands";
-    EXPECT_EQ(a.probes_lost, 0u) << "no probe held behind the kept commands is lost";
 }
 
 // REQ: ACMP-12, ACMP-09
@@ -3628,7 +3632,7 @@ TEST_F(AcmpOwed, KeptCommandsBehindSevenOwedLeaveOnePassSooner) {
                 << "the seven owed frames, the kept commands' frames and the held retry leave";
             Pdu q = read(fk.sent.back().bytes.data());
             EXPECT_TRUE(q.msg == spec::MSG_PROBE_TX_COMMAND && q.listener_uid == 3u &&
-                        fk.sent.back().at - released == ACMP_OWED_MAX + f && a.probes_lost == 0u)
+                        fk.sent.back().at - released == ACMP_OWED_MAX + f)
                 << "the retry held through the hold at seven owed follows the last kept command's frames, not lost";
         }
     }
@@ -3663,8 +3667,8 @@ TEST_F(AcmpOwed, AnsweredProbeEndsTheHoldOfItsRetry) {
             Pdu q = read(s.bytes.data());
             retries += q.msg == spec::MSG_PROBE_TX_COMMAND && q.listener_uid == 2u ? 1u : 0u;
         }
-        EXPECT_TRUE(retries == 0u && a.probes_held == holds && a.probes_lost == 0u)
-            << "the retry whose earlier probe was answered is never sent, held or lost";
+        EXPECT_TRUE(retries == 0u && a.probes_held == holds)
+            << "the retry whose earlier probe was answered is never sent or held again";
     }
 }
 
@@ -3719,7 +3723,7 @@ TEST_F(AcmpOwed, CommandOfferedAfterTheTakenBindDelaysTheHeldRetry) {
             ASSERT_TRUE(s != nullptr) << "each GET_RX_STATE offered after the BIND_RX is taken is answered";
             EXPECT_TRUE(position(s) < position(retry)) << "no command answer waits for the held retry";
         }
-        EXPECT_TRUE(a.probes_lost == 0u && a.sinks[2].timer == ACMP_TIMER_NO_RESP &&
+        EXPECT_TRUE(a.sinks[2].timer == ACMP_TIMER_NO_RESP &&
                     a.sinks[2].timer_deadline == retry->at + spec::TMR_NO_RESP_MS)
             << "the held retry is never dropped for want of a slot, and its TMR_NO_RESP runs from when it leaves";
     }

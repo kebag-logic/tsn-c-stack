@@ -2180,7 +2180,7 @@
     "kills": [
       {
         "test": "AcmpOwed.HeldEgressDefersTheCommandBehindTheOwedSet",
-        "needle": "the command behind the owed set is answered after"
+        "needle": "a GET_RX_STATE behind the full owed set is declined to the port, not taken"
       }
     ],
     "original_tests": [
@@ -2215,7 +2215,7 @@
     "kills": [
       {
         "test": "AcmpOwed.DeclinedUnbindChangesNothingUntilItIsTaken",
-        "needle": "the UNBIND_RX behind the owed set is answered"
+        "needle": "an UNBIND_RX behind the full owed set is declined"
       }
     ],
     "original_tests": [
@@ -2230,7 +2230,7 @@
     "kills": [
       {
         "test": "AcmpOwed.TalkerCommandsBehindTheOwedSetAreAnsweredInTime",
-        "needle": "the PROBE_TX behind the owed set is answered"
+        "needle": "a PROBE_TX behind the full owed set is declined to the port"
       }
     ],
     "original_tests": [
@@ -2265,7 +2265,7 @@
     "kills": [
       {
         "test": "AcmpOwed.TalkerCommandsBehindTheOwedSetAreAnsweredInTime",
-        "needle": "the DISCONNECT_TX behind the owed set is answered"
+        "needle": "the held talker answers leave in arrival order"
       }
     ],
     "original_tests": [
@@ -2280,7 +2280,7 @@
     "kills": [
       {
         "test": "AcmpOwed.TalkerCommandsBehindTheOwedSetAreAnsweredInTime",
-        "needle": "the GET_TX_CONNECTION behind the owed set is answered"
+        "needle": "the held talker answers leave in arrival order"
       }
     ],
     "original_tests": [
@@ -2323,10 +2323,6 @@
         "needle": "with one free owed slot the BIND_RX is declined again"
       },
       {
-        "test": "AcmpOwed.DeferredBindWaitsForTwoSlotsAndLosesNoProbe",
-        "needle": "a deferred binding loses no probe"
-      },
-      {
         "test": "AcmpOwed.ReadyPredicateMatchesTheOwedBound",
         "needle": "a BIND_RX with one free owed slot is declined"
       },
@@ -2350,7 +2346,7 @@
     "kills": [
       {
         "test": "AcmpOwed.DeferredBindWaitsForTwoSlotsAndLosesNoProbe",
-        "needle": "a deferred binding loses no probe"
+        "needle": "with one free owed slot the BIND_RX is declined again"
       },
       {
         "test": "AcmpOwed.ReadyPredicateMatchesTheOwedBound",
@@ -2412,7 +2408,7 @@
         "needle": "leaves the deferred BIND_RX exactly the documented passes"
       },
       {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+        "test": "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
         "needle": "the retry falling due beside the deferred BIND_RX is held, not owed"
       },
       {
@@ -2439,7 +2435,7 @@
     "original_tests": [
       "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
       "AcmpOwed.DeferredBindAtTheDocumentedMarginMeetsItsTimeout",
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+      "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
       "AcmpOwed.KeptCommandsLeaveOnePassPerFrameOwedAheadOfThem",
       "AcmpOwed.KeptBacklogWithinTheDocumentedBudgetMeetsItsTimeout",
       "AcmpOwed.RefusedPollLeavesTheBindWaitingAndItsHold",
@@ -2477,29 +2473,64 @@
         "needle": "leaves the deferred BIND_RX exactly the documented passes"
       },
       {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+        "test": "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
         "needle": "the retry falling due beside the deferred BIND_RX is held, not owed"
       }
     ],
     "original_tests": [
       "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
       "AcmpOwed.DeferredBindAtTheDocumentedMarginMeetsItsTimeout",
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe"
+      "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld"
     ]
   },
   {
-    "name": "owed-held-probe-lost",
+    "name": "owed-full-set-holds-no-probe",
     "path": "src/acmp.c",
-    "old": "\tif (a->owed_count < ACMP_OWED_MAX) {\n\t\treturn false;",
-    "new": "\tif (a->owed_count <= ACMP_OWED_MAX) {\n\t\treturn false;",
+    "old": "\treturn a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;",
+    "new": "\treturn a->bind_waiting;",
     "kills": [
       {
-        "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-        "needle": "no probe held for the deferred BIND_RX is lost"
+        "test": "AcmpCore.A19AProbeWithoutRoomWaitsForItsSlot",
+        "needle": "A19 a probe the full queue cannot take is held and counted"
+      },
+      {
+        "test": "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
+        "needle": "a retry that finds every slot owed is held all the same"
+      },
+      {
+        "test": "AcmpOwed.ARetryBehindTheFullSetIsHeldAndFollowsTheDeclinedBind",
+        "needle": "is held by the full set itself"
+      },
+      {
+        "test": "AcmpExpiry.AFullQueueHoldsTheProbeOfEitherInterface",
+        "needle": "X12 a probe that finds the queue full is held",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.AFullQueueHoldsTheProbeBesideOneLeftOnTheOtherInterface",
+        "needle": "is held while the queue is full, not lost",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.ARetryDueBehindTheLastFreeSlotLeavesOnceAndItsSinkSettles",
+        "needle": "X23 each sink's retry leaves once",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
+        "needle": "X10 sink 2's retry leaves once a slot is free",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected",
+        "needle": "X13 the third retry, due while the BIND_RX waited, is held after both held ones are cancelled",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.AQueueThatStaysFullHoldsItsProbesUntilItTakesFrames",
+        "needle": "X14 no probe is owed beyond the last slot",
+        "arm": "acmp_expiry"
       }
-    ],
-    "original_tests": [
-      "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind"
     ]
   },
   {
@@ -2517,7 +2548,7 @@
         "needle": "leaves the deferred BIND_RX exactly the documented passes"
       },
       {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+        "test": "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
         "needle": "the retry falling due beside the deferred BIND_RX is held, not owed"
       },
       {
@@ -2540,7 +2571,7 @@
     "original_tests": [
       "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
       "AcmpOwed.DeferredBindAtTheDocumentedMarginMeetsItsTimeout",
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+      "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
       "AcmpOwed.KeptCommandsLeaveOnePassPerFrameOwedAheadOfThem",
       "AcmpOwed.KeptBacklogWithinTheDocumentedBudgetMeetsItsTimeout",
       "AcmpOwed.KeptCommandsLeaveOnePassPerFrameOwedAheadOfThem",
@@ -2558,17 +2589,13 @@
         "needle": "and every held probe leave"
       },
       {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
-        "needle": "a retry that finds every slot owed is lost and counted"
-      },
-      {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
         "needle": "while bind_waiting is set at most one owed slot is free"
       }
     ],
     "original_tests": [
       "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+      "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
       "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind"
     ]
   },
@@ -2583,13 +2610,13 @@
         "needle": "each held probe counts once for each call that serves it"
       },
       {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+        "test": "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
         "needle": "the retry falling due beside the deferred BIND_RX is held, not owed"
       }
     ],
     "original_tests": [
       "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe"
+      "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld"
     ]
   },
   {
@@ -2619,17 +2646,13 @@
     "new": "\ts->timer = ACMP_TIMER_NONE;\n\ts->timer_held = false;\n}",
     "kills": [
       {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+        "test": "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
         "needle": "is dropped with the probing it belonged to"
-      },
-      {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
-        "needle": "a retry that finds every slot owed is lost and counted"
       }
     ],
     "original_tests": [
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe",
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe"
+      "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
+      "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld"
     ]
   },
   {
@@ -2664,17 +2687,13 @@
     "new": "\t\t\tif (cmd.msg == ACMP_MSG_BIND_RX_COMMAND) {",
     "kills": [
       {
-        "test": "AcmpOwed.BindDeclinedBehindTheFullSetHoldsNoProbe",
+        "test": "AcmpOwed.ARetryBehindTheFullSetIsHeldAndFollowsTheDeclinedBind",
         "needle": "a BIND_RX declined with no slot free does not set bind_waiting"
-      },
-      {
-        "test": "AcmpOwed.BindDeclinedBehindTheFullSetHoldsNoProbe",
-        "needle": "is lost and counted, and its timeout runs"
       }
     ],
     "original_tests": [
-      "AcmpOwed.BindDeclinedBehindTheFullSetHoldsNoProbe",
-      "AcmpOwed.BindDeclinedBehindTheFullSetHoldsNoProbe"
+      "AcmpOwed.ARetryBehindTheFullSetIsHeldAndFollowsTheDeclinedBind",
+      "AcmpOwed.ARetryBehindTheFullSetIsHeldAndFollowsTheDeclinedBind"
     ]
   },
   {
@@ -2751,10 +2770,6 @@
       {
         "test": "AcmpOwed.BindToAnotherTalkerEndsTheHoldOfTheProbeItReplaces",
         "needle": "a BIND_RX to another talker ends the hold of the probe it replaces"
-      },
-      {
-        "test": "AcmpOwed.BindToAnotherTalkerEndsTheHoldOfTheProbeItReplaces",
-        "needle": "the next retry that finds every slot owed is lost"
       }
     ],
     "original_tests": [
@@ -2804,64 +2819,20 @@
     "new": "\t\ts->probe_held = false;\n",
     "kills": [
       {
-        "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-        "needle": "no probe held for the deferred BIND_RX is lost"
-      },
-      {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
+        "test": "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
         "needle": "the retry falling due beside the deferred BIND_RX is held, not owed"
       }
     ],
     "original_tests": [
       "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe"
-    ]
-  },
-  {
-    "name": "owed-hold-scan-skips-the-last-sink",
-    "path": "src/acmp.c",
-    "old": "\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n\t\tif (a->sinks[k].probe_held) {",
-    "new": "\tfor (unsigned k = 0; k + 1u < a->cfg.n_sinks; ++k) {\n\t\tif (a->sinks[k].probe_held) {",
-    "kills": [
-      {
-        "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-        "needle": "no probe held for the deferred BIND_RX is lost"
-      }
-    ],
-    "original_tests": [
-      "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind"
-    ]
-  },
-  {
-    "name": "owed-hold-whenever-full",
-    "path": "src/acmp.c",
-    "old": "\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n\t\tif (a->sinks[k].probe_held) {\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
-    "new": "\treturn true;\n}",
-    "kills": [
-      {
-        "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
-        "needle": "a retry that finds every slot owed is lost and counted"
-      },
-      {
-        "test": "AcmpOwed.BindDeclinedBehindTheFullSetHoldsNoProbe",
-        "needle": "is lost and counted, and its timeout runs"
-      },
-      {
-        "test": "AcmpOwed.BindToAnotherTalkerEndsTheHoldOfTheProbeItReplaces",
-        "needle": "the next retry that finds every slot owed is lost"
-      }
-    ],
-    "original_tests": [
-      "AcmpOwed.HoldEndsWithTheLastHeldProbe",
-      "AcmpOwed.BindDeclinedBehindTheFullSetHoldsNoProbe",
-      "AcmpOwed.BindToAnotherTalkerEndsTheHoldOfTheProbeItReplaces"
+      "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld"
     ]
   },
   {
     "name": "owed-hold-at-seven",
     "path": "src/acmp.c",
-    "old": "\tif (a->owed_count < ACMP_OWED_MAX) {\n\t\treturn false;",
-    "new": "\tif (a->owed_count + 1u < ACMP_OWED_MAX) {\n\t\treturn false;",
+    "old": "\treturn a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;",
+    "new": "\treturn a->bind_waiting || a->owed_count + 1u >= ACMP_OWED_MAX;",
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
@@ -2870,6 +2841,45 @@
     ],
     "original_tests": [
       "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind"
+    ]
+  },
+  {
+    "name": "owed-hold-ignores-the-waiting-bind",
+    "path": "src/acmp.c",
+    "old": "\treturn a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;",
+    "new": "\treturn a->owed_count >= ACMP_OWED_MAX;",
+    "kills": [
+      {
+        "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
+        "needle": "is answered in pass ACMP_OWED_MAX + 1 though other probes fall due"
+      },
+      {
+        "test": "AcmpOwed.AFullSetHoldsARetryWithNoOtherProbeHeld",
+        "needle": "the retry falling due beside the deferred BIND_RX is held, not owed"
+      }
+    ]
+  },
+  {
+    "name": "owed-full-set-holds-one-interface",
+    "path": "src/acmp.c",
+    "old": "\tif (probes && probe_yields(a)) {",
+    "new": "\tif (probes && (a->bind_waiting || s->interface == 0u) && probe_yields(a)) {",
+    "kills": [
+      {
+        "test": "AcmpExpiry.AFullQueueHoldsTheProbeOfEitherInterface",
+        "needle": "X12 a probe that finds the queue full is held",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.AFullQueueHoldsTheProbeBesideOneLeftOnTheOtherInterface",
+        "needle": "is held while the queue is full, not lost",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.ARetryDueBehindTheLastFreeSlotLeavesOnceAndItsSinkSettles",
+        "needle": "X23 each sink's retry leaves once",
+        "arm": "acmp_expiry"
+      }
     ]
   },
   {
@@ -2950,36 +2960,6 @@
     "original_tests": [
       "AcmpOwed.RefusedPollLeavesTheBindWaitingAndItsHold",
       "AcmpOwed.RefusedPollLeavesTheBindWaitingAndItsHold"
-    ]
-  },
-  {
-    "name": "owed-ninth-frame-taken",
-    "path": "src/acmp.c",
-    "old": "\tif (a->owed_count >= ACMP_OWED_MAX) {\n\t\treturn LOST;",
-    "new": "\tif (a->owed_count > ACMP_OWED_MAX) {\n\t\treturn LOST;",
-    "kills": [
-      {
-        "test": "AcmpCore.A19AProbeWithoutRoomIsLostAndRecovered",
-        "needle": "A19 a probe the full queue cannot take is lost and counted"
-      }
-    ],
-    "original_tests": [
-      "AcmpCore.A19AProbeWithoutRoomIsLostAndRecovered"
-    ]
-  },
-  {
-    "name": "acmp-lost-probe-uncounted",
-    "path": "src/acmp.c",
-    "old": "\t\tsm_timer(a, s, ACMP_TIMER_NO_RESP, ACMP_TMR_NO_RESP_MS);\n\t\ta->probes_lost++;\n\t}",
-    "new": "\t\tsm_timer(a, s, ACMP_TIMER_NO_RESP, ACMP_TMR_NO_RESP_MS);\n\t}",
-    "kills": [
-      {
-        "test": "AcmpCore.A19AProbeWithoutRoomIsLostAndRecovered",
-        "needle": "A19 a probe the full queue cannot take is lost and counted"
-      }
-    ],
-    "original_tests": [
-      "AcmpCore.A19AProbeWithoutRoomIsLostAndRecovered"
     ]
   },
   {
@@ -4277,8 +4257,8 @@
   {
     "name": "acmp-owed-probe-timer-runs",
     "path": "src/acmp.c",
-    "old": "\t} else if (sent == OWED) {\n\t\ts->timer = ACMP_TIMER_NO_RESP;\n\t\ts->timer_held = true;\n",
-    "new": "\t} else if (sent == OWED) {\n\t\tsm_timer(a, s, ACMP_TIMER_NO_RESP, ACMP_TMR_NO_RESP_MS);\n",
+    "old": "\t} else {\n\t\ts->timer = ACMP_TIMER_NO_RESP;\n\t\ts->timer_held = true;\n",
+    "new": "\t} else {\n\t\tsm_timer(a, s, ACMP_TIMER_NO_RESP, ACMP_TMR_NO_RESP_MS);\n",
     "kills": [
       {
         "test": "AcmpCore.A27AnOwedProbeStartsItsTimerWhenItLeaves",
@@ -4463,21 +4443,6 @@
     ],
     "original_tests": [
       "AcmpCore.A27AnOwedProbeStartsItsTimerWhenItLeaves"
-    ]
-  },
-  {
-    "name": "acmp-lost-probe-held",
-    "path": "src/acmp.c",
-    "old": "\t} else {\n\t\tsm_timer(a, s, ACMP_TIMER_NO_RESP, ACMP_TMR_NO_RESP_MS);\n\t\ta->probes_lost++;",
-    "new": "\t} else {\n\t\ts->timer = ACMP_TIMER_NO_RESP;\n\t\ts->timer_held = true;\n\t\ta->probes_lost++;",
-    "kills": [
-      {
-        "test": "AcmpCore.A19AProbeWithoutRoomIsLostAndRecovered",
-        "needle": "A19 and it does"
-      }
-    ],
-    "original_tests": [
-      "AcmpCore.A19AProbeWithoutRoomIsLostAndRecovered"
     ]
   },
   {
@@ -9524,139 +9489,20 @@
     ]
   },
   {
-    "name": "expiry-left-not-noted",
-    "path": "src/acmp.c",
-    "old": "\t\ta->left_if |= 1u << interface;\n",
-    "new": "",
-    "kills": [
-      {
-        "test": "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
-        "needle": "X10 a probe that was due when a call ended is not dropped by the next one",
-        "arm": "acmp_expiry"
-      },
-      {
-        "test": "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
-        "needle": "X6 the call notes the timers it left on its interface",
-        "arm": "acmp_expiry"
-      },
-      {
-        "test": "AcmpExpiry.ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected",
-        "needle": "X13 the third retry, due while the BIND_RX waited, is held after both held ones are cancelled",
-        "arm": "acmp_expiry"
-      }
-    ],
-    "original_tests": [
-      "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
-      "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
-      "AcmpExpiry.ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected"
-    ]
-  },
-  {
-    "name": "expiry-left-noted-only-for-a-waiting-bind",
-    "path": "src/acmp.c",
-    "old": "\tif (a->timer_armed[interface] && due(a->timer_at[interface], now(a))) {",
-    "new": "\tif (a->bind_waiting && a->timer_armed[interface] && due(a->timer_at[interface], now(a))) {",
-    "kills": [
-      {
-        "test": "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
-        "needle": "X10 a probe that was due when a call ended is not dropped by the next one",
-        "arm": "acmp_expiry"
-      },
-      {
-        "test": "AcmpExpiry.AQueueThatStaysFullHoldsEveryProbeAndNoneForEver",
-        "needle": "X14 a probe that falls due in the next call is held with those left, and lost only when none was",
-        "arm": "acmp_expiry"
-      }
-    ],
-    "original_tests": [
-      "AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
-      "AcmpExpiry.AQueueThatStaysFullHoldsEveryProbeAndNoneForEver"
-    ]
-  },
-  {
-    "name": "expiry-left-never-cleared",
-    "path": "src/acmp.c",
-    "old": "\ta->left_if &= ~(1u << interface);\n",
-    "new": "",
-    "kills": [
-      {
-        "test": "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
-        "needle": "X6 the call that serves the last due timer clears the note",
-        "arm": "acmp_expiry"
-      }
-    ],
-    "original_tests": [
-      "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted"
-    ]
-  },
-  {
-    "name": "expiry-left-cleared-for-every-interface",
-    "path": "src/acmp.c",
-    "old": "\ta->left_if &= ~(1u << interface);\n",
-    "new": "\ta->left_if = 0u;\n",
-    "kills": [
-      {
-        "test": "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
-        "needle": "X6 that call leaves the first interface's note alone",
-        "arm": "acmp_expiry"
-      }
-    ],
-    "original_tests": [
-      "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted"
-    ]
-  },
-  {
-    "name": "expiry-left-read-for-its-own-interface",
-    "path": "src/acmp.c",
-    "old": "\tif (probes && probe_yields(a)) {",
-    "new": "\tif (probes && (a->bind_waiting || a->left_if == 0u || ((a->left_if >> s->interface) & 1u) != 0u) && probe_yields(a)) {",
-    "kills": [
-      {
-        "test": "AcmpExpiry.TimersLeftOnOneInterfaceHoldTheProbeOfTheOther",
-        "needle": "X12 a probe that finds the queue full is held while any interface has due timers left, and lost when none has",
-        "arm": "acmp_expiry"
-      },
-      {
-        "test": "AcmpExpiry.AProbeLeftOnOneInterfaceKeepsTheProbeOfTheOther",
-        "needle": "keeps the other interface's probe from being lost",
-        "arm": "acmp_expiry"
-      }
-    ],
-    "original_tests": [
-      "AcmpExpiry.TimersLeftOnOneInterfaceHoldTheProbeOfTheOther",
-      "AcmpExpiry.AProbeLeftOnOneInterfaceKeepsTheProbeOfTheOther"
-    ]
-  },
-  {
-    "name": "expiry-left-noted-on-the-first-interface",
-    "path": "src/acmp.c",
-    "old": "\t\ta->left_if |= 1u << interface;\n",
-    "new": "\t\ta->left_if |= 1u;\n",
-    "kills": [
-      {
-        "test": "AcmpExpiry.EachInterfaceNotesTheTimersItLeftAcrossTheClockWrap",
-        "needle": "X22 each interface's note says whether its own last call left due timers",
-        "arm": "acmp_expiry"
-      }
-    ],
-    "original_tests": [
-      "AcmpExpiry.EachInterfaceNotesTheTimersItLeftAcrossTheClockWrap"
-    ]
-  },
-  {
-    "name": "expiry-left-holds-no-first-probe",
+    "name": "owed-full-set-holds-no-first-probe",
     "path": "src/acmp.c",
     "old": "\tif (probes && probe_yields(a)) {",
     "new": "\tif (probes && (kind == ACMP_TIMER_NO_RESP || a->bind_waiting) && probe_yields(a)) {",
     "kills": [
       {
+        "test": "AcmpCore.A19AProbeWithoutRoomWaitsForItsSlot",
+        "needle": "A19 a probe the full queue cannot take is held and counted"
+      },
+      {
         "test": "AcmpExpiry.AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
-        "needle": "X21 a first probe that the last call left due is held, not lost",
+        "needle": "X21 a first probe that finds the queue full is not owed",
         "arm": "acmp_expiry"
       }
-    ],
-    "original_tests": [
-      "AcmpExpiry.AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull"
     ]
   },
   {

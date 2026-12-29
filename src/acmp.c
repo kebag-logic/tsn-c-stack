@@ -382,7 +382,7 @@ static struct pdu echo(const struct pdu *cmd, uint8_t status)
 
 
 
-enum sent { SENT, OWED, LOST };
+enum sent { SENT, OWED };
 
 
 
@@ -396,9 +396,9 @@ static enum sent transmit(struct acmp *a, unsigned interface, const uint8_t *fra
 	if (a->owed_count == 0u && p_send(a, interface, frame)) {
 		return SENT;
 	}
-	if (a->owed_count >= ACMP_OWED_MAX) {
-		return LOST;
-	}
+#ifndef NDEBUG
+	assert(a->owed_count < ACMP_OWED_MAX && "each frame to owe has a free slot");
+#endif
 	struct acmp_owed *o = &a->owed[(a->owed_head + a->owed_count) % ACMP_OWED_MAX];
 	o->interface = (uint8_t)interface;
 	o->probe_of = (uint8_t)probe_of;
@@ -842,12 +842,9 @@ static void send_probe(struct acmp *a, unsigned k)
 	enum sent sent = transmit(a, s->interface, frame, 0u, k + 1u);
 	if (sent == SENT) {
 		no_resp_from_send(a, s);
-	} else if (sent == OWED) {
+	} else {
 		s->timer = ACMP_TIMER_NO_RESP;
 		s->timer_held = true;
-	} else {
-		sm_timer(a, s, ACMP_TIMER_NO_RESP, ACMP_TMR_NO_RESP_MS);
-		a->probes_lost++;
 	}
 }
 
@@ -884,21 +881,7 @@ static void probe(struct acmp *a, unsigned k)
 // Milan v1.2 5.5.3.5.3; Milan v1.2 Table 5.26
 static bool probe_yields(const struct acmp *a)
 {
-	if (a->bind_waiting) {
-		return true;
-	}
-	if (a->owed_count < ACMP_OWED_MAX) {
-		return false;
-	}
-	if (a->left_if != 0u) {
-		return true;
-	}
-	for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
-		if (a->sinks[k].probe_held) {
-			return true;
-		}
-	}
-	return false;
+	return a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;
 }
 
 static void sm_expired(struct acmp *a, unsigned k)
@@ -1328,10 +1311,6 @@ void acmp_timer_expired(struct acmp *a, unsigned interface)
 		}
 	}
 	finish(a);
-	a->left_if &= ~(1u << interface);
-	if (a->timer_armed[interface] && due(a->timer_at[interface], now(a))) {
-		a->left_if |= 1u << interface;
-	}
 }
 
 void acmp_tk_registered(struct acmp *a, unsigned sink, bool failed)

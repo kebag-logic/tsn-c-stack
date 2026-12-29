@@ -28,7 +28,7 @@ REQUIRED = {
         'departing_coalesced',
         'env->changed',
         'maap_poll',
-        'probes_lost',
+        'probes_held',
         'send',
     ),
     'ACMP owed bound': (
@@ -43,7 +43,6 @@ REQUIRED = {
     'ACMP expiries in one call': (
         'ACMP_EXPIRIES_PER_CALL',
         'acmp_timer_expired',
-        'left_if',
     ),
     'ADP input validation': (
         'adp_rx',
@@ -223,7 +222,6 @@ REQUIRED = {
         'last_draw_ms',
         'probe_mismatch',
         'probes_held',
-        'probes_lost',
         'reentries',
         'refused_locked',
         'rx_ignored',
@@ -301,7 +299,7 @@ CRITICAL = {
         'bind_waiting': ('which only holds timer probes', 'accepts an owed frame clears it', 'is held instead of owed',
                          'retried 1 ms or more later, when', 'A refused `acmp_poll` leaves it set',
                          'a BIND_RX declined with no slot free does not set it', 'No other expiry is held'),
-        'probes_held': ('A held probe is never lost', 'is held with it',
+        'probes_held': ('A held probe is never lost', 'held again at each service that still finds every slot owed',
                         'after the commands the port still keeps or offers before its timer service',
                         'whatever timer probes fall due meanwhile',
                         'no timer probe is owed ahead of a kept command', 'counts each time a probe is held, not the probes waiting',
@@ -313,6 +311,7 @@ CRITICAL = {
                         'with no BIND_RX waiting, after every command the core takes first',
                         'whether kept or offered for the first time', 'so no command answer waits for it',
                         'Its wait has no upper limit while commands keep taking the freed slots',
+                        'that sink reports no LISTENER_TALKER_TIMEOUT', 'the port must detect that and apply its failure policy',
                         'its own TMR_NO_RESP runs from when it leaves'),
         'ACMP_OWED_MAX': ('640 bytes on both targets', 'never an error status', 'leaves in pass n + 1 + f + r',
                           'where n, `ACMP_OWED_MAX` or one less, is the number of frames owed when the egress returns',
@@ -333,9 +332,7 @@ CRITICAL = {
                                    'Compare deadlines as signed 32-bit differences',
                                    'calls again in the same tick while the deadline it holds is due, or defines a larger limit',
                                    'A hold sets a new deadline 1 ms after service'),
-        'left_if': ('a call that leaves due timers sets its interface\'s bit',
-                    'While the bit of any interface is set, a probe of any interface that finds every slot owed is [held](#acmp-owed-bound), not lost',
-                    'A bit is cleared by the first call of its interface that leaves nothing due'),
+        'acmp_timer_expired': ('that then finds every slot owed is [held](#acmp-owed-bound), not lost',),
     },
     'Ownership and dispatch': {
         'adp_reentry_count': ('Builds without `NDEBUG` assert on re-entry', 'Builds with `NDEBUG` ignore it', 'modulo 2^32'),

@@ -305,7 +305,6 @@ TEST_F(AcmpExpiry, AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull) {
                 }
             }
         }
-        EXPECT_EQ(a.probes_lost, 0u) << "X10 a probe that was due when a call ended is not dropped by the next one";
         EXPECT_EQ(retries, std::vector<unsigned>{a.sinks[2].probe_seq}) << "X10 sink 2's retry leaves once a slot is free";
     }
 }
@@ -337,12 +336,12 @@ TEST_F(AcmpExpiry, ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected) {
     ASSERT_TRUE(command(spec::MSG_BIND_RX_COMMAND, 3) && a.owed_count == ACMP_OWED_MAX);
     ++fk.now;
     call();
-    EXPECT_TRUE(a.probes_lost == 0u && a.sinks[2].state == ACMP_PRB_W_RESP && a.sinks[2].probe_held)
+    EXPECT_TRUE(a.sinks[2].state == ACMP_PRB_W_RESP && a.sinks[2].probe_held)
         << "X13 the third retry, due while the BIND_RX waited, is held after both held ones are cancelled";
 }
 
 // REQ: ACMP-15, ACMP-12
-TEST_F(AcmpExpiry, AQueueThatStaysFullHoldsEveryProbeAndNoneForEver) {
+TEST_F(AcmpExpiry, AQueueThatStaysFullHoldsItsProbesUntilItTakesFrames) {
     for (unsigned k = 0; k < kSinks; ++k) {
         fk.now += k == kSinks - 1u ? 1u : 0u;
         bind(k);
@@ -353,22 +352,23 @@ TEST_F(AcmpExpiry, AQueueThatStaysFullHoldsEveryProbeAndNoneForEver) {
         ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0));
     }
     call();
-    const unsigned owed = served_of(kSinks - 1u);
-    const unsigned held = kSinks - 1u - owed;
     ASSERT_EQ(a.owed_count, ACMP_OWED_MAX) << "X14 the probes of the first call fill the queue";
     for (unsigned pass = 0; pass < 300u; ++pass) {
         ++fk.now;
         static_cast<void>(acmp_poll(&a));
         call();
-        EXPECT_LE(a.owed_count, ACMP_OWED_MAX);
+        EXPECT_LE(a.owed_count, ACMP_OWED_MAX) << "X14 no probe is owed beyond the last slot";
     }
-    const bool late_held = held != 0u;
-    EXPECT_EQ(a.probes_lost, late_held ? 0u : 1u)
-        << "X14 a probe that falls due in the next call is held with those left, and lost only when none was";
+    for (unsigned k = 0; k < kSinks; ++k) {
+        const acmp_sink& s = a.sinks[k];
+        EXPECT_TRUE(s.acmp_status == spec::STATUS_SUCCESS && (s.state == ACMP_PRB_W_RESP2 ? s.timer_held :
+                                                             s.state == ACMP_PRB_W_RESP && s.probe_held))
+            << "X14 while the queue is full each retry is owed or held, and no timeout is reported";
+    }
     fk.room = true;
     unsigned probes = 0;
     unsigned passes = 0;
-    for (; passes < 60u && (a.owed_count != 0u || a.left_if != 0u || probes < owed + held + (late_held ? 1u : 0u)); ++passes) {
+    for (; passes < 60u && (a.owed_count != 0u || probes < kSinks); ++passes) {
         ++fk.now;
         fk.clear();
         static_cast<void>(acmp_poll(&a));
@@ -381,8 +381,8 @@ TEST_F(AcmpExpiry, AQueueThatStaysFullHoldsEveryProbeAndNoneForEver) {
         }
     }
     EXPECT_LE(passes, ACMP_OWED_MAX + kSinks + due_calls(kSinks))
-        << "X14 once the egress takes frames the held probes leave one a pass, and the note is cleared";
-    EXPECT_EQ(probes, owed + held + (late_held ? 1u : 0u)) << "X14 every held probe leaves once";
+        << "X14 once the egress takes frames the held probes leave one a pass";
+    EXPECT_EQ(probes, kSinks) << "X14 every owed and every held probe leaves once";
 }
 
 // REQ: ACMP-15, ACMP-06
@@ -477,7 +477,6 @@ TEST_F(AcmpExpiry, AnotherInterfacesTimersAreNeitherServedNorCounted) {
     fk.now += spec::TMR_NO_RESP_MS;
     const std::uint32_t other = a.sinks[kOther].timer_deadline;
     call();
-    EXPECT_EQ(a.left_if, served_of(kSinks) < kSinks ? 1u : 0u) << "X6 the call notes the timers it left on its interface";
     EXPECT_TRUE(fk.sent.size() == served_of(kSinks) && probed(0) == 0u)
         << "X6 the other interface's older timer takes no place in the call";
     EXPECT_TRUE(a.sinks[kOther].state == ACMP_PRB_W_RESP && a.sinks[kOther].timer_deadline == other && fk.at[1] == other)
@@ -485,15 +484,10 @@ TEST_F(AcmpExpiry, AnotherInterfacesTimersAreNeitherServedNorCounted) {
     call(1u);
     EXPECT_TRUE(fk.sent.size() == 1u && fk.sent[0].interface == 1u && probed(0) == kOther)
         << "X6 the other interface's own call serves it";
-    EXPECT_EQ(a.left_if, served_of(kSinks) < kSinks ? 1u : 0u) << "X6 that call leaves the first interface's note alone";
-    for (unsigned left = kSinks - served_of(kSinks); left != 0u; left -= served_of(left)) {
-        call();
-    }
-    EXPECT_EQ(a.left_if, 0u) << "X6 the call that serves the last due timer clears the note";
 }
 
 // REQ: ACMP-15, ACMP-12
-TEST_F(AcmpExpiry, TimersLeftOnOneInterfaceHoldTheProbeOfTheOther) {
+TEST_F(AcmpExpiry, AFullQueueHoldsTheProbeOfEitherInterface) {
     for (unsigned k = 0; k < kSinks; ++k) {
         bind(k);
     }
@@ -505,13 +499,12 @@ TEST_F(AcmpExpiry, TimersLeftOnOneInterfaceHoldTheProbeOfTheOther) {
         ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0));
     }
     call(1u);
-    const bool left = served_of(kSinks) < kSinks;
-    EXPECT_TRUE(a.probes_held == (left ? 1u : 0u) && a.probes_lost == (left ? 0u : 1u))
-        << "X12 a probe that finds the queue full is held while any interface has due timers left, and lost when none has";
+    EXPECT_TRUE(a.probes_held == 1u && a.sinks[kOther].probe_held && a.sinks[kOther].state == ACMP_PRB_W_RESP)
+        << "X12 a probe that finds the queue full is held, whichever interface filled it and whatever timers it left";
 }
 
 // REQ: ACMP-15, ACMP-12
-TEST_F(AcmpExpiry, AProbeLeftOnOneInterfaceKeepsTheProbeOfTheOther) {
+TEST_F(AcmpExpiry, AFullQueueHoldsTheProbeBesideOneLeftOnTheOtherInterface) {
     for (const unsigned left : {0u, 1u}) {
         SetUp();
         for (unsigned k = 0; k < cfg.n_sinks; ++k) {
@@ -543,8 +536,8 @@ TEST_F(AcmpExpiry, AProbeLeftOnOneInterfaceKeepsTheProbeOfTheOther) {
         ASSERT_EQ(a.owed_count, ACMP_OWED_MAX) << "X20 the queue is full before the other interface's call";
         ++fk.now;
         call(1u - left);
-        EXPECT_TRUE(a.probes_lost == 0u && a.sinks[0].probe_held)
-            << "X20 a probe left due on interface " << left << " keeps the other interface's probe from being lost";
+        EXPECT_TRUE(a.sinks[0].probe_held)
+            << "X20 interface " << 1u - left << "'s probe is held while the queue is full, not lost";
     }
 }
 
@@ -565,7 +558,6 @@ TEST_F(AcmpExpiry, AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull) {
     }
     fk.now += spec::TMR_DELAY_MAX_MS;
     fk.room = false;
-    const std::uint32_t lost = a.probes_lost;
     for (unsigned n = 0; n < ACMP_OWED_MAX - served_of(kSinks); ++n) {
         ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0));
     }
@@ -573,27 +565,58 @@ TEST_F(AcmpExpiry, AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull) {
     ASSERT_EQ(a.owed_count, ACMP_OWED_MAX);
     ++fk.now;
     call();
-    EXPECT_EQ(a.probes_lost, lost) << "X21 a first probe that the last call left due is held, not lost";
+    EXPECT_EQ(a.owed_count, ACMP_OWED_MAX) << "X21 a first probe that finds the queue full is not owed";
+    for (unsigned k = 0; k < kSinks; ++k) {
+        const acmp_sink& s = a.sinks[k];
+        EXPECT_TRUE(s.state == ACMP_PRB_W_RESP ? s.timer_held : s.state == ACMP_PRB_W_DELAY && s.timer == ACMP_TIMER_DELAY)
+            << "X21 a first probe is owed, or waits in its delay for a free slot";
+    }
 }
 
-// REQ: ACMP-15
-TEST_F(AcmpExpiry, EachInterfaceNotesTheTimersItLeftAcrossTheClockWrap) {
-    for (unsigned k = 0; k < kSinks; ++k) {
-        cfg.sink_interface[k] = k & 1u;
-    }
-    ASSERT_TRUE(acmp_init(&a, &cfg, &kPorts, &kEnv));
-    fk.now = 0u - spec::TMR_NO_RESP_MS;
-    for (unsigned k = 0; k < kSinks; ++k) {
-        bind(k);
-    }
-    fk.now += spec::TMR_NO_RESP_MS + 1u;
-    std::array<unsigned, 2> left{kSinks / 2u, kSinks / 2u};
-    unsigned notes = 0;
-    for (const unsigned i : {1u, 0u, 1u, 0u}) {
-        left[i] -= served_of(left[i]);
-        notes = (notes & ~(1u << i)) | (left[i] != 0u ? 1u << i : 0u);
-        call(i);
-        EXPECT_EQ(a.left_if, notes) << "X22 each interface's note says whether its own last call left due timers";
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, ARetryDueBehindTheLastFreeSlotLeavesOnceAndItsSinkSettles) {
+    constexpr unsigned kLate = kSinks - 1u;
+    for (const bool two_interfaces : {true, false}) {
+        for (const std::uint32_t start : {1000u, 0u - spec::TMR_NO_RESP_MS - 2u}) {
+            SetUp();
+            cfg.sink_interface[kLate] = two_interfaces ? 1u : 0u;
+            ASSERT_TRUE(acmp_init(&a, &cfg, &kPorts, &kEnv));
+            fk.now = start;
+            for (unsigned k = 0; k < kLate; ++k) {
+                bind(k);
+            }
+            const std::uint32_t shut = two_interfaces ? 3u : 4u;
+            fk.now = start + shut;
+            bind(kLate);
+            fk.clear();
+            std::array<unsigned, kSinks> retries{};
+            for (std::uint32_t t = 0; t < 40u; ++t) {
+                fk.now = start + spec::TMR_NO_RESP_MS + t;
+                fk.room = t == 0u || t > shut;
+                static_cast<void>(acmp_poll(&a));
+                if (t >= 1u && t <= 3u) {
+                    ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0)) << "X23 a command takes a slot of the shut queue";
+                }
+                for (unsigned i = 0; i < cfg.n_interfaces; ++i) {
+                    if (fk.armed[i] && static_cast<std::int32_t>(fk.now - fk.at[i]) >= 0) {
+                        acmp_timer_expired(&a, i);
+                    }
+                }
+                for (const Sent& s : fk.sent) {
+                    const Pdu p = read(s.bytes.data());
+                    retries[p.listener_uid] += p.msg == spec::MSG_PROBE_TX_COMMAND ? 1u : 0u;
+                }
+                fk.clear();
+                if (retries[kLate] == 1u && a.sinks[kLate].state == ACMP_PRB_W_RESP2) {
+                    answer(kLate);
+                }
+            }
+            for (unsigned k = 0; k < kSinks; ++k) {
+                EXPECT_EQ(retries[k], 1u) << "X23 each sink's retry leaves once, also the one that found no slot free";
+            }
+            EXPECT_TRUE(a.sinks[kLate].state == ACMP_SETTLED_NO_RSV && a.sinks[kLate].acmp_status == spec::STATUS_SUCCESS)
+                << "X23 the answer to that late retry settles its sink";
+        }
     }
 }
 
