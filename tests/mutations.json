@@ -1751,38 +1751,50 @@
   {
     "name": "acmp-expiry-takes-every-interface",
     "path": "src/acmp.c",
-    "old": "\t\tstruct acmp_sink *s = &a->sinks[k];\n\t\tif (s->interface != interface) {\n\t\t\tcontinue;\n\t\t}\n\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {",
-    "new": "\t\tstruct acmp_sink *s = &a->sinks[k];\n\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {",
+    "old": "\t\tif (s->interface != interface) {\n\t\t\tcontinue;\n\t\t}\n\t\tconst bool had = any;",
+    "new": "\t\t(void)interface;\n\t\tconst bool had = any;",
     "kills": [
       {
         "test": "AcmpCore.A17EachInterfaceTimerHoldsItsEarliestDeadline",
         "needle": "A17 an expiry takes the due timers only"
+      },
+      {
+        "test": "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
+        "needle": "X6 the other interface's older timer takes no place in the call",
+        "arm": "acmp_expiry"
       }
     ],
     "original_tests": [
-      "AcmpCore.A17EachInterfaceTimerHoldsItsEarliestDeadline"
+      "AcmpCore.A17EachInterfaceTimerHoldsItsEarliestDeadline",
+      "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted"
     ]
   },
   {
     "name": "acmp-expiry-not-consumed",
     "path": "src/acmp.c",
-    "old": "\t}\n\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n",
-    "new": "\t}\n\ta->dirty_if |= 1u << interface;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n",
+    "old": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tunsigned k = 0u;\n",
+    "new": "\ta->dirty_if |= 1u << interface;\n\tunsigned k = 0u;\n",
     "kills": [
       {
         "test": "AcmpCore.A17EachInterfaceTimerHoldsItsEarliestDeadline",
         "needle": "A17 an expiry with nothing due changes nothing and re-arms the timer it consumed"
+      },
+      {
+        "test": "AcmpExpiry.AnAgedDiscoveryCountsAndTheRestStayDue",
+        "needle": "X2 the port gets the same past deadline again while discoveries are left",
+        "arm": "acmp_expiry"
       }
     ],
     "original_tests": [
-      "AcmpCore.A17EachInterfaceTimerHoldsItsEarliestDeadline"
+      "AcmpCore.A17EachInterfaceTimerHoldsItsEarliestDeadline",
+      "AcmpExpiry.AnAgedDiscoveryCountsAndTheRestStayDue"
     ]
   },
   {
     "name": "acmp-zero-delay-waits",
     "path": "src/acmp.c",
-    "old": "\t\twhile (sm_running(s) && due(s->timer_deadline, now(a))) {",
-    "new": "\t\tif (sm_running(s) && due(s->timer_deadline, now(a))) {",
+    "old": "\tfor (unsigned n = 0u; n < ACMP_EXPIRIES_PER_CALL && longest_due(a, interface, &k); ++n) {\n",
+    "new": "\tfor (unsigned n = 0u; n < ACMP_EXPIRIES_PER_CALL && longest_due(a, interface, &k) &&\n\t     (n == 0u || a->sinks[k].timer != ACMP_TIMER_DELAY); ++n) {\n",
     "kills": [
       {
         "test": "AcmpCore.A18AZeroDelayProbesInTheSameExpiry",
@@ -2518,11 +2530,11 @@
       },
       {
         "test": "AcmpOwed.KeptCommandsLeaveOnePassPerFrameOwedAheadOfThem",
-        "needle": "held probes follow the frames of the last kept command, one per pass in sink order"
+        "needle": "each held probe leaves once behind the kept commands"
       },
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-        "needle": "each held probe leaves after the deferred binding's frames, in sink order"
+        "needle": "each held probe leaves once, after the deferred binding's frames"
       }
     ],
     "original_tests": [
@@ -2568,7 +2580,7 @@
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-        "needle": "each held probe counts once for each pass it is held"
+        "needle": "each held probe counts once for each call that serves it"
       },
       {
         "test": "AcmpOwed.HoldEndsWithTheLastHeldProbe",
@@ -2588,7 +2600,7 @@
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
-        "needle": "one pass per probe before it"
+        "needle": "each held probe counts once for each call that serves it"
       },
       {
         "test": "AcmpOwed.RefusedPollLeavesTheBindWaitingAndItsHold",
@@ -3395,8 +3407,8 @@
   {
     "name": "acmp-no-aging",
     "path": "src/acmp.c",
-    "old": "\t\t}\n\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4\n\t\t\tmark(a, k);\n\t\t\ts->adp_armed = false;\n",
-    "new": "\t\t}\n\t\tif (s->adp_armed && due(s->adp_deadline, now(a)) && false) {\n\t\t\tmark(a, k);\n\t\t\ts->adp_armed = false;\n",
+    "old": "\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4\n",
+    "new": "\t\tif (s->adp_armed && due(s->adp_deadline, now(a)) && false) {\n",
     "kills": [
       {
         "test": "AcmpCore.A22DepartingAndAging",
@@ -3916,8 +3928,8 @@
   {
     "name": "acmp-expiry-reads-the-clock-twice",
     "path": "src/acmp.c",
-    "old": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n",
-    "new": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\t(void)a->ports->now_ms(a->ports->ctx);\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n",
+    "old": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tunsigned k = 0u;\n",
+    "new": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tunsigned k = 0u;\n\t(void)a->ports->now_ms(a->ports->ctx);\n",
     "kills": [
       {
         "test": "AcmpCore.TimerPortBudgets",
@@ -4410,23 +4422,24 @@
   {
     "name": "acmp-expiry-due-at-its-first-read",
     "path": "src/acmp.c",
-    "old": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n\t\tstruct acmp_sink *s = &a->sinks[k];\n\t\tif (s->interface != interface) {\n\t\t\tcontinue;\n\t\t}\n\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4\n\t\t\tmark(a, k);\n\t\t\ts->adp_armed = false;\n\t\t\ttk_departed(s);\n\t\t}\n\t\twhile (sm_running(s) && due(s->timer_deadline, now(a))) {\n\t\t\tmark(a, k);\n\t\t\tsm_expired(a, k);\n",
-    "new": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tconst uint32_t t = now(a);\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n\t\tstruct acmp_sink *s = &a->sinks[k];\n\t\tif (s->interface != interface) {\n\t\t\tcontinue;\n\t\t}\n\t\tif (s->adp_armed && due(s->adp_deadline, t)) {\n\t\t\tmark(a, k);\n\t\t\ts->adp_armed = false;\n\t\t\ttk_departed(s);\n\t\t}\n\t\twhile (sm_running(s) && due(s->timer_deadline, t)) {\n\t\t\tmark(a, k);\n\t\t\tsm_expired(a, k);\n",
+    "old": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tunsigned k = 0u;\n\tfor (unsigned n = 0u; n < ACMP_EXPIRIES_PER_CALL && longest_due(a, interface, &k); ++n) {\n",
+    "new": "\ta->timer_armed[interface] = false;\n\ta->dirty_if |= 1u << interface;\n\tunsigned k = 0u;\n\tconst uint32_t t = now(a);\n\tfor (unsigned n = 0u; n < ACMP_EXPIRIES_PER_CALL && longest_due(a, interface, &k) &&\n\t     (due(a->sinks[k].timer_deadline, t) || (a->sinks[k].adp_armed && due(a->sinks[k].adp_deadline, t))); ++n) {\n",
     "kills": [
       {
-        "test": "AcmpCore.A30ATimerDueAfterAnEarlierSinksSendIsTakenInTheSameExpiry",
-        "needle": "A30 sink 1's 0 ms TMR_DELAY, drawn after sink 0's duplicate moved the clock"
+        "test": "AcmpExpiry.ATimerThatFallsDueDuringTheCallIsServedInIt",
+        "needle": "X8 the clock is read again for each expiry",
+        "arm": "acmp_expiry"
       }
     ],
     "original_tests": [
-      "AcmpCore.A30ATimerDueAfterAnEarlierSinksSendIsTakenInTheSameExpiry"
+      "AcmpExpiry.ATimerThatFallsDueDuringTheCallIsServedInIt"
     ]
   },
   {
     "name": "acmp-held-timer-expires",
     "path": "src/acmp.c",
-    "old": "\t\twhile (sm_running(s) && due(s->timer_deadline, now(a))) {",
-    "new": "\t\twhile (s->timer != ACMP_TIMER_NONE && due(s->timer_deadline, now(a))) {",
+    "old": "\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);",
+    "new": "\n\t\tearliest(&any, &at, s->timer != ACMP_TIMER_NONE, s->timer_deadline);",
     "kills": [
       {
         "test": "AcmpCore.A27AnOwedProbeStartsItsTimerWhenItLeaves",
@@ -4569,12 +4582,13 @@
     "new": "\t\tif (s->adp_armed && s->adp_deadline <= now(a)) {",
     "kills": [
       {
-        "test": "AcmpCore.A28EveryTimerExpiresAtItsDeadlineAcrossTheWrap",
-        "needle": "A28 TMR_NO_ADP: nothing before"
+        "test": "AcmpExpiry.AProbeDueBeforeItsSinksDiscoveryLeavesTheDiscoveryAcrossTheClockWrap",
+        "needle": "X9 the probe leaves in front of the wrap, and the discovery stays until its own deadline",
+        "arm": "acmp_expiry"
       }
     ],
     "original_tests": [
-      "AcmpCore.A28EveryTimerExpiresAtItsDeadlineAcrossTheWrap"
+      "AcmpExpiry.AProbeDueBeforeItsSinksDiscoveryLeavesTheDiscoveryAcrossTheClockWrap"
     ]
   },
   {
@@ -8085,8 +8099,8 @@
   {
     "name": "walk-aging-unmarked",
     "path": "src/acmp.c",
-    "old": "\t\t\tmark(a, k);\n\t\t\ts->adp_armed = false;\n",
-    "new": "\t\t\ts->adp_armed = false;\n",
+    "old": "\t\tmark(a, k);\n\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4\n",
+    "new": "\t\tif (!(s->adp_armed && due(s->adp_deadline, now(a)))) {\n\t\t\tmark(a, k);\n\t\t}\n\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4\n",
     "kills": [
       {
         "test": "AcmpWalk.EightSinksMatchTheFullWalk",
@@ -8119,8 +8133,8 @@
   {
     "name": "walk-expiry-unmarked",
     "path": "src/acmp.c",
-    "old": "\t\t\tmark(a, k);\n\t\t\tsm_expired(a, k);",
-    "new": "\t\t\tsm_expired(a, k);",
+    "old": "\t\tmark(a, k);\n\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4\n",
+    "new": "\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4\n\t\t\tmark(a, k);\n",
     "kills": [
       {
         "test": "AcmpWalk.ThirtyThreeSinksMatchTheFullWalk",
@@ -9141,7 +9155,7 @@
     "kills": [
       {
         "test": "AcmpSaved.AnExpiryDoesNotCompareTheRecordsOfTheSinksItSendsFor",
-        "needle": "S2 eight delayed probes, four in each call, do not compare their own sinks' records",
+        "needle": "S2 eight delayed probes, two in each call, do not compare their own sinks' records",
         "arm": "acmp_saved"
       },
       {
@@ -9229,6 +9243,174 @@
     ],
     "original_tests": [
       "AcmpDebug.TheCheckReachesTheLastSink"
+    ]
+  },
+  {
+    "name": "expiry-unbounded",
+    "path": "src/acmp.c",
+    "old": "n < ACMP_EXPIRIES_PER_CALL && longest_due",
+    "new": "n < UINT32_MAX && longest_due",
+    "kills": [
+      {
+        "test": "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap",
+        "needle": "X1 one call serves at most ACMP_EXPIRIES_PER_CALL due timers",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.AnAgedDiscoveryCountsAndTheRestStayDue",
+        "needle": "X2 one call ends at most ACMP_EXPIRIES_PER_CALL discoveries",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap",
+      "AcmpExpiry.AnAgedDiscoveryCountsAndTheRestStayDue"
+    ]
+  },
+  {
+    "name": "expiry-lowest-sink-first",
+    "path": "src/acmp.c",
+    "old": "\t\tif (any != had || at != was) {\n\t\t\t*sink = k;\n\t\t}\n",
+    "new": "\t\tif ((any != had || at != was) && due(at, now(a))) {\n\t\t\t*sink = k;\n\t\t\tbreak;\n\t\t}\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap",
+        "needle": "X1 the longest overdue timer first, the lowest sink on a tie",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.HeldProbesCountAndNeverShutOutATimeout",
+        "needle": "X5 the timeout behind four held probes is served after them, not shut out",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates",
+        "needle": "X7 the probes, in the order their timers fell due",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap",
+      "AcmpExpiry.HeldProbesCountAndNeverShutOutATimeout",
+      "AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates"
+    ]
+  },
+  {
+    "name": "expiry-last-sink-on-a-tie",
+    "path": "src/acmp.c",
+    "old": "\t\tif (any != had || at != was) {\n\t\t\t*sink = k;\n\t\t}\n",
+    "new": "\t\tif (any != had || at != was || s->timer_deadline == at) {\n\t\t\t*sink = k;\n\t\t}\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap",
+        "needle": "X1 the longest overdue timer first, the lowest sink on a tie",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap"
+    ]
+  },
+  {
+    "name": "expiry-aging-not-counted",
+    "path": "src/acmp.c",
+    "old": "\t\t\ts->adp_armed = false;\n\t\t\ttk_departed(s);\n\t\t} else {",
+    "new": "\t\t\ts->adp_armed = false;\n\t\t\ttk_departed(s);\n\t\t\t--n;\n\t\t} else {",
+    "kills": [
+      {
+        "test": "AcmpExpiry.AnAgedDiscoveryCountsAndTheRestStayDue",
+        "needle": "X2 one call ends at most ACMP_EXPIRIES_PER_CALL discoveries",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.AnAgedDiscoveryCountsAndTheRestStayDue"
+    ]
+  },
+  {
+    "name": "expiry-held-probe-not-counted",
+    "path": "src/acmp.c",
+    "old": "\t\t} else {\n\t\t\tsm_expired(a, k);\n\t\t}\n\t}\n",
+    "new": "\t\t} else {\n\t\t\tconst uint32_t held = a->probes_held;\n\t\t\tsm_expired(a, k);\n\t\t\tn -= a->probes_held - held;\n\t\t}\n\t}\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.HeldProbesCountAndNeverShutOutATimeout",
+        "needle": "X5 a probe that is held again counts as an expiry served",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.HeldProbesCountAndNeverShutOutATimeout"
+    ]
+  },
+  {
+    "name": "expiry-sinks-counted",
+    "path": "src/acmp.c",
+    "old": "\t\t} else {\n\t\t\tsm_expired(a, k);\n\t\t}\n\t}\n",
+    "new": "\t\t} else {\n\t\t\twhile (sm_running(s) && due(s->timer_deadline, now(a))) {\n\t\t\t\tsm_expired(a, k);\n\t\t\t}\n\t\t}\n\t}\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.ASecondExpiryOfTheSameSinkCounts",
+        "needle": "X4 a delay of 0 ms drawn in a call is an expiry of its own, behind the older one",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpCore.A30ATimerDueAfterAnEarlierSinksSendIsTakenBeforeTheNextWait",
+        "needle": "A30 the retry, the TMR_RETRY and the 0 ms TMR_DELAY are three expiries",
+        "arm": "acmp"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.ASecondExpiryOfTheSameSinkCounts",
+      "AcmpCore.A30ATimerDueAfterAnEarlierSinksSendIsTakenBeforeTheNextWait"
+    ]
+  },
+  {
+    "name": "expiry-probe-before-discovery",
+    "path": "src/acmp.c",
+    "old": "\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4\n",
+    "new": "\t\tif (s->adp_armed && due(s->adp_deadline, now(a)) && !(sm_running(s) && due(s->timer_deadline, now(a)))) {\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.ASinksDiscoveryEndsBeforeItsOlderProbe",
+        "needle": "X3 the sink with the oldest timer is served first, and its discovery before its probe",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.ASinksDiscoveryEndsBeforeItsOlderProbe"
+    ]
+  },
+  {
+    "name": "expiry-left-timers-moved",
+    "path": "src/acmp.c",
+    "old": "\t\t} else {\n\t\t\tsm_expired(a, k);\n\t\t}\n\t}\n",
+    "new": "\t\t} else {\n\t\t\tsm_expired(a, k);\n\t\t}\n\t}\n\tfor (k = 0u; k < a->cfg.n_sinks; ++k) {\n\t\tif (a->sinks[k].interface == interface && sm_running(&a->sinks[k]) && due(a->sinks[k].timer_deadline, now(a))) {\n\t\t\ta->sinks[k].timer_deadline = now(a) + 1u;\n\t\t}\n\t}\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap",
+        "needle": "X1 a timer left for a later call keeps its state and its deadline",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap"
+    ]
+  },
+  {
+    "name": "expiry-past-deadline-moved",
+    "path": "src/acmp.c",
+    "old": "\t\t\tp_timer(a, i, true, at);",
+    "new": "\t\t\tp_timer(a, i, true, due(at, now(a)) ? now(a) + 1u : at);",
+    "kills": [
+      {
+        "test": "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap",
+        "needle": "X1 the port gets the oldest deadline left, also when it is past",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap"
     ]
   },
   {

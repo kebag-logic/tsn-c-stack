@@ -2111,7 +2111,7 @@ TEST_F(AcmpCore, A30ADuplicateTakenAtOnceRunsFromTheClockAfterItsSend) {
 }
 
 // REQ: ACMP-05
-TEST_F(AcmpCore, A30ATimerDueAfterAnEarlierSinksSendIsTakenInTheSameExpiry) {
+TEST_F(AcmpCore, A30ATimerDueAfterAnEarlierSinksSendIsTakenBeforeTheNextWait) {
     bind(1);
     adp(Adp{});
     rx(probe_answer(1, 5u));
@@ -2126,10 +2126,15 @@ TEST_F(AcmpCore, A30ATimerDueAfterAnEarlierSinksSendIsTakenInTheSameExpiry) {
     fk.send_ms = 5u;
     fk.clear();
     fk.now = retry_at;
-    acmp_timer_expired(&a, 0);
+    unsigned calls = 0;
+    for (; calls < 4u && fk.armed[0] && static_cast<std::int32_t>(fk.now - fk.at[0]) >= 0; ++calls) {
+        acmp_timer_expired(&a, 0);
+    }
+    EXPECT_EQ(calls, (2u + ACMP_EXPIRIES_PER_CALL) / ACMP_EXPIRIES_PER_CALL)
+        << "A30 the retry, the TMR_RETRY and the 0 ms TMR_DELAY are three expiries";
     EXPECT_TRUE(fk.sent.size() == 2u && a.sinks[0].state == ACMP_PRB_W_RESP2 && a.sinks[1].state == ACMP_PRB_W_RESP &&
                 a.sinks[1].timer_deadline == fk.sent[1].at + spec::TMR_NO_RESP_MS)
-        << "A30 sink 1's 0 ms TMR_DELAY, drawn after sink 0's duplicate moved the clock, probes in the same expiry";
+        << "A30 sink 1's 0 ms TMR_DELAY, drawn after sink 0's duplicate moved the clock, probes before the port waits again";
 }
 
 // REQ: ACMP-06
@@ -2851,6 +2856,15 @@ class AcmpOwed : public AcmpCore {
         EXPECT_EQ(waiting_with_room, 0u) << "while bind_waiting is set at most one owed slot is free";
     }
 
+    std::vector<unsigned> probes_from(std::size_t first) const {
+        std::vector<unsigned> sinks;
+        for (std::size_t n = first; n < fk.sent.size(); ++n) {
+            Pdu q = read(fk.sent[n].bytes.data());
+            sinks.push_back(q.msg == spec::MSG_PROBE_TX_COMMAND ? q.listener_uid : ACMP_MAX_SINKS);
+        }
+        return sinks;
+    }
+
     // Milan v1.2 5.5.3.5.3
     struct Kept {
         Pdu pdu;
@@ -3187,14 +3201,15 @@ TEST_F(AcmpOwed, ProbesFallingDueInTheDrainWaitForTheDeferredBind) {
             EXPECT_EQ(kept_answer->at - released, ACMP_OWED_MAX + 1u + 2u + i)
                 << "a command kept behind the BIND_RX leaves in pass ACMP_OWED_MAX + 1 + f, f the frames owed ahead of it";
         }
+        const std::vector<unsigned> probed = probes_from(ACMP_OWED_MAX + 2u + c.behind);
         std::uint32_t holds = 0;
-        for (unsigned j = 0; j < others.size(); ++j) {
-            const Sent& left = fk.sent[ACMP_OWED_MAX + 2u + c.behind + j];
-            Pdu q = read(left.bytes.data());
+        for (unsigned n = 0; n < others.size(); ++n) {
+            const Sent& left = fk.sent[ACMP_OWED_MAX + 2u + c.behind + n];
+            const auto j = static_cast<unsigned>(std::find(others.begin(), others.end(), probed[n]) - others.begin());
+            ASSERT_TRUE(j < others.size()) << "each held probe leaves once, after the deferred binding's frames";
             const acmp_sink& sink = a.sinks[others[j]];
-            EXPECT_TRUE(q.msg == spec::MSG_PROBE_TX_COMMAND && q.listener_uid == others[j] && q.seq == sink.probe_seq)
-                << "each held probe leaves after the deferred binding's frames, in sink order";
-            EXPECT_EQ(owed_in[j], taken_in + 1u + c.behind + j)
+            EXPECT_EQ(read(left.bytes.data()).seq, sink.probe_seq) << "each held probe leaves with its sink's sequence ID";
+            EXPECT_EQ(owed_in[j], taken_in + 1u + c.behind + n)
                 << "each held probe is owed in the pass after the BIND_RX is taken, one pass per probe before it";
             EXPECT_TRUE(sink.timer == ACMP_TIMER_NO_RESP && !sink.timer_held && !sink.probe_held &&
                         sink.timer_deadline == left.at + spec::TMR_NO_RESP_MS)
@@ -3203,7 +3218,10 @@ TEST_F(AcmpOwed, ProbesFallingDueInTheDrainWaitForTheDeferredBind) {
                 << "a held delay expiry sends the first probe and a held retry the duplicate";
             holds += owed_in[j] - due_in[j];
         }
-        EXPECT_EQ(a.probes_held, holds) << "each held probe counts once for each pass it is held";
+        const bool one_call = others.size() <= ACMP_EXPIRIES_PER_CALL;
+        EXPECT_TRUE(!one_call || probed == others) << "held probes that one call serves leave in sink order";
+        EXPECT_TRUE(one_call ? a.probes_held == holds : a.probes_held != 0u && a.probes_held < holds)
+            << "each held probe counts once for each call that serves it";
     }
 }
 
@@ -3519,12 +3537,12 @@ TEST_F(AcmpOwed, KeptCommandsLeaveOnePassPerFrameOwedAheadOfThem) {
     ASSERT_EQ(fk.sent.size(), ACMP_OWED_MAX + f + others.size())
         << "every kept command and every held probe left, none lost";
     for (unsigned j = 0; j < others.size(); ++j) {
-        const Sent& left = fk.sent[ACMP_OWED_MAX + f + j];
-        Pdu q = read(left.bytes.data());
-        EXPECT_TRUE(q.msg == spec::MSG_PROBE_TX_COMMAND && q.listener_uid == others[j] &&
-                    left.at - released == ACMP_OWED_MAX + 1u + f + j)
-            << "held probes follow the frames of the last kept command, one per pass in sink order";
+        EXPECT_EQ(fk.sent[ACMP_OWED_MAX + f + j].at - released, ACMP_OWED_MAX + 1u + f + j)
+            << "held probes follow the frames of the last kept command, one per pass";
     }
+    std::vector<unsigned> probed = probes_from(ACMP_OWED_MAX + f);
+    std::sort(probed.begin(), probed.end());
+    EXPECT_EQ(probed, others) << "each held probe leaves once behind the kept commands";
     EXPECT_EQ(a.probes_lost, 0u) << "no probe held behind the kept commands is lost";
 }
 

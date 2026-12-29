@@ -35,6 +35,18 @@ Build, memory and testing policies are local decisions. They have source links r
 | MAAP-03 | Resolve full-width range conflicts and priority. Defend the exact intersection. | [IEEE 1722-2016 B.3, Table B.7](https://standards.ieee.org/ieee/1722/5979/); [Milan v1.2 4.3.5.1](https://avnu.org/resource/milan-specification/) |
 | MAAP-04 | Withdraw on loss and publish allocation only after accepted ANNOUNCE. Bound pending work. | [IEEE 1722-2016 B.3, Table B.7](https://standards.ieee.org/ieee/1722/5979/); [Local transport contract](PORTING.md) |
 
+## ACMP expiries in one call
+
+ACMP-15 originates from [issue #61](https://github.com/kebag-logic/tsn-c-stack/issues/61).
+A call of `acmp_timer_expired` serves a fixed number of due timers, so its cost does not grow with the sinks that fall due together.
+The timers left keep their deadlines, and the port gets the oldest of them again, past or not.
+The [port contract](PORTING.md#acmp-expiries-in-one-call) gives the order, the count and what a port must do with a past deadline.
+Both Linux and bare-metal RV32 are required.
+
+| ID | Required behavior | Clause |
+|---|---|---|
+| ACMP-15 | In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the next expiry serves the rest. | [Local expiry contract](PORTING.md#acmp-expiries-in-one-call); [Milan v1.2 5.5.3.5 and 5.6.4.5.4](https://avnu.org/resource/milan-specification/) |
+
 ## ACMP binding saved before its response
 
 ACMP-14 originates from [ti-sitara-am65x-bsp issue 63](https://github.com/kebag-logic/ti-sitara-am65x-bsp/issues/63).

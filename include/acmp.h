@@ -162,6 +162,10 @@ extern "C" {
 #endif
 #define ACMP_MAX_INTERFACES 4u
 #define ACMP_OWED_MAX 8u
+// REQ: ACMP-15
+#ifndef ACMP_EXPIRIES_PER_CALL
+#define ACMP_EXPIRIES_PER_CALL 2u
+#endif
 #define ACMP_RELEASE_WORDS ((ACMP_MAX_SINKS + 31u) / 32u)
 // REQ: ACMP-13
 #define ACMP_DIRTY_WORDS ((ACMP_MAX_SINKS + 31u) / 32u)

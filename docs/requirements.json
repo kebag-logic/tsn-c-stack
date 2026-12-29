@@ -240,6 +240,24 @@
     }
   },
   {
+    "id": "ACMP-15",
+    "text": "In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the next expiry serves the rest.",
+    "clauses": [
+      {
+        "text": "Local expiry contract",
+        "url": "PORTING.md#acmp-expiries-in-one-call"
+      },
+      {
+        "text": "Milan v1.2 5.5.3.5 and 5.6.4.5.4",
+        "url": "https://avnu.org/resource/milan-specification/"
+      }
+    ],
+    "origin": {
+      "text": "tsn-c-stack issue 61",
+      "url": "https://github.com/kebag-logic/tsn-c-stack/issues/61"
+    }
+  },
+  {
     "id": "ACMP-14",
     "text": "Before each new frame, after publication, persist each sink whose saved binding record moved, comparing only the sinks an entry marked for it, so a BIND_RX's or UNBIND_RX's changed binding is persisted before its response is offered; at entry completion persist what remains.",
     "clauses": [

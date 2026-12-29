@@ -104,22 +104,23 @@ TEST_F(AcmpSaved, AnExpiryDoesNotCompareTheRecordsOfTheSinksItSendsFor) {
         }
         fk.now = a.sinks[7].timer_deadline;
         fk.clear();
-        acmp_timer_expired(&a, 0);
-        acmp_timer_expired(&a, 1);
+        for (unsigned n = 0; n < 8u; ++n) {
+            acmp_timer_expired(&a, n % 2u);
+        }
         for (unsigned k = 0; k < 8u; ++k) {
             spoil(k);
         }
     };
     due();
     EXPECT_TRUE(fk.sent.size() == 8u && fk.count(Call::PERSIST) == 0u)
-        << "S2 eight retried probes, four in each call, do not compare their own sinks' records: a spoiled one would be saved";
+        << "S2 eight retried probes, two in each call, do not compare their own sinks' records: a spoiled one would be saved";
     for (unsigned k = 0; k < 8u; ++k) {
         a.sinks[k].timer = ACMP_TIMER_DELAY;
         a.sinks[k].state = ACMP_PRB_W_DELAY;
     }
     due();
     EXPECT_TRUE(fk.sent.size() == 8u && fk.count(Call::PERSIST) == 0u)
-        << "S2 eight delayed probes, four in each call, do not compare their own sinks' records: a spoiled one would be saved";
+        << "S2 eight delayed probes, two in each call, do not compare their own sinks' records: a spoiled one would be saved";
 }
 
 // REQ: ACMP-13, ACMP-14

@@ -37,6 +37,7 @@ Provide all required callbacks and valid pointers. Init is not a null-pointer va
 Do not move an active example object: its callback context points to itself.
 Serialize every input and all instance access. No interrupt or callback may re-enter.
 Zero-delay timers must enqueue an expiry for a later dispatch.
+So must an ACMP deadline that is already past ([expiries in one call](#acmp-expiries-in-one-call)).
 
 ADP's port-call guard covers every instance, including `adp_build` and initialization.
 Builds without `NDEBUG` assert on re-entry. Builds with `NDEBUG` ignore it and increment the lifetime `adp_reentry_count` modulo 2^32.
@@ -110,7 +111,7 @@ Each slot an accepted poll frees goes to the oldest kept command, and no timer p
 A command in the backlog the port keeps when the egress returns, or one that joins it before it empties, therefore leaves in pass n + 1 + f + r, where n, `ACMP_OWED_MAX` or one less, is the number of frames owed when the egress returns (one less only when the first kept frame is a BIND_RX declined with one slot free), f counts the frames owed by the kept commands ahead of it and r the polls refused since the egress returned.
 A kept command owes two frames if it is a BIND_RX that starts a binding, its response and its first PROBE_TX, and one if it is any other command, a BIND_RX that is only answered included; a kept frame that needs no answer owes none.
 So the first kept command, a BIND_RX included, leaves in pass n + 1 (`ACMP_OWED_MAX` + 1 from a full set) after the egress returns when no poll is refused, whatever timer probes fall due meanwhile. A deferred BIND_RX's first PROBE_TX leaves in the next pass.
-Held probes follow the frames of the last kept command, one per pass, in the order the port's timer service reaches their sinks. A held probe is never dropped for want of a slot, and it takes a freed slot only at timer service with no BIND_RX waiting, after every command the core takes first, whether kept or offered for the first time, so no command answer waits for it. Its wait has no upper limit while commands keep taking the freed slots; its own TMR_NO_RESP runs from when it leaves.
+Held probes follow the frames of the last kept command, one per pass, in the order [timer service](#acmp-expiries-in-one-call) reaches their sinks. A held probe is never dropped for want of a slot, and it takes a freed slot only at timer service with no BIND_RX waiting, after every command the core takes first, whether kept or offered for the first time, so no command answer waits for it. Its wait has no upper limit while commands keep taking the freed slots; its own TMR_NO_RESP runs from when it leaves.
 Each answer must leave within the 200 ms command timeouts of [Milan v1.2 Table 5.26](https://avnu.org/resource/milan-specification/), counted from the command's arrival, which comes at most one egress hold before the egress returns.
 Budget the egress hold for the deepest backlog the port keeps: with passes p ms apart, the hold plus (`ACMP_OWED_MAX` + 1 + f + r) * p ms must stay within 200 ms for the last command it keeps.
 For Q kept commands f is at most 2 * (Q - 1), so with 1 ms passes and no refused poll a hold of at most 193 - 2 * Q ms meets every timeout: 191 ms for one kept command, 189 ms for two.
@@ -348,11 +349,23 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 | `unsaved` | Bit s of word s / 32 marks sink s whose binding record may have moved since the last persistence; the same word count as `dirty`. |
 | `owed`, `owed_head`, `owed_count` | Bounded output queue, oldest frame index and queued frame count. |
 
+### ACMP expiries in one call
+
+[ACMP-15](REQUIREMENTS.md#acmp-expiries-in-one-call) limits what one `acmp_timer_expired` call serves to `ACMP_EXPIRIES_PER_CALL` due timers, 2 by default. A build may define another value of at least 1.
+The limit is per interface: a dispatch pass that calls it for each of n interfaces serves up to n times as many.
+The sink with the longest overdue timer is served first, the lowest sink index on a tie. At that sink a due discovery ends before its connection timer is served, so no probe goes to a talker that has just aged.
+Every expiry served counts one: an aged discovery, a probe that is only held for a waiting BIND_RX, and a second expiry of the same sink in the call.
+The timers left keep their state and deadlines. The port gets the oldest of them again through `ports->timer`, and that deadline is then past.
+A port must post an expiry at once for a past deadline and dispatch it later, as for a zero delay. Compare deadlines as signed 32-bit differences: a port that computes a delay by unsigned subtraction would wait 49 days.
+With d timers due together the last one is served in the pass (d - 1) / `ACMP_EXPIRIES_PER_CALL` passes after the first, rounded down. Its probe's TMR_NO_RESP runs from when that probe leaves.
+The sinks bound to one talker that ages therefore turn passive over several calls. An ENTITY_AVAILABLE that arrives between them renews the sinks not served yet.
+While a BIND_RX waits, h held probes need h / `ACMP_EXPIRIES_PER_CALL` calls, rounded up, each millisecond.
+
 ### ACMP changed-sink walk
 
 [ACMP-13](REQUIREMENTS.md#acmp-changed-sink-walk) bounds the work each entry does at completion by the sinks it changed, not by `n_sinks`.
 A BIND_RX or UNBIND_RX marks its sink, a matching PROBE_TX_RESPONSE its sink, an ADPDU each bound sink of its talker on its interface,
-a timer expiry each sink of its interface whose discovery ages or whose connection timer is due, and its interface.
+a timer expiry each sink [it serves](#acmp-expiries-in-one-call), and its interface.
 `acmp_tk_registered`, `acmp_tk_kind_changed`, `acmp_tk_unregistered` and `acmp_set_started` mark their sink.
 An accepted `acmp_poll` marks each sink its frame releases and the sink of a probe it sends.
 `acmp_restore_binding` marks its sink and `acmp_restore_rollback` every sink, for the next `acmp_open`.
