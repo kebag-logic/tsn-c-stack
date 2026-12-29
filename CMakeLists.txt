@@ -74,12 +74,12 @@ if(TSN_TESTS)
   core_test(acmp_expiry tests/test_acmp_expiry.cpp tsn_test)
   core_test(acmp_expiry_wide tests/test_acmp_expiry.cpp tsn_saved)
   set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-  foreach(refused 0 0u -1)
+  foreach(refused 0 0u -1 0.5 1.5)
     try_compile(TSN_REFUSED_LIMIT_BUILT ${CMAKE_CURRENT_BINARY_DIR}/refused_limit ${CMAKE_CURRENT_SOURCE_DIR}/src/acmp.c
       CMAKE_FLAGS -DINCLUDE_DIRECTORIES=${CMAKE_CURRENT_SOURCE_DIR}/include
       COMPILE_DEFINITIONS -DACMP_EXPIRIES_PER_CALL=${refused}
       OUTPUT_VARIABLE refusal)
-    if(TSN_REFUSED_LIMIT_BUILT OR NOT refusal MATCHES "a call serves at least one due timer")
+    if(TSN_REFUSED_LIMIT_BUILT OR NOT refusal MATCHES "a whole number of due timers, at least one")
       message(FATAL_ERROR "ACMP_EXPIRIES_PER_CALL=${refused} is not refused by its assertion: ${refusal}")
     endif()
     unset(TSN_REFUSED_LIMIT_BUILT CACHE)

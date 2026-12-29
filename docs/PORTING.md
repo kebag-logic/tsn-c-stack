@@ -92,12 +92,12 @@ Timer service first could let a probe take the freed slot, and the kept command 
 Delivering first gives the kept command the freed slot, but a kept BIND_RX also needs the next one.
 Offering fewer waiting frames, such as one per accepting poll, can leave a slot free at timer service after a frame that needs no answer or a BIND_RX that is only answered, and a timer probe owed there delays each later kept command one pass.
 While `bind_waiting` is set, at most one owed slot is free. A timer probe that falls due then, a TMR_DELAY expiry or a TMR_NO_RESP retry of any sink, would take that slot or find none, so it is held instead of owed: its timer is re-armed 1 ms on, so it is retried 1 ms or more later, when [its turn](#acmp-expiries-in-one-call) in timer service comes ([Milan v1.2 5.5.3.5](https://avnu.org/resource/milan-specification/), 5.5.3.5.3, 5.5.3.5.10 and 5.5.3.5.16; [Milan v1.2 Table 5.26](https://avnu.org/resource/milan-specification/)).
-No other expiry is held: a TMR_RETRY or TMR_NO_TK expiry, or the TMR_NO_RESP that ends PRB_W_RESP2, sends no probe and takes its transition at its deadline ([Milan v1.2 5.5.3.5](https://avnu.org/resource/milan-specification/), 5.5.3.5.23, 5.5.3.5.30, 5.5.3.5.31 and 5.5.3.5.36).
+No other expiry is held: a TMR_RETRY or TMR_NO_TK expiry, or the TMR_NO_RESP that ends PRB_W_RESP2, sends no probe and takes its transition when [its turn](#acmp-expiries-in-one-call) comes ([Milan v1.2 5.5.3.5](https://avnu.org/resource/milan-specification/), 5.5.3.5.23, 5.5.3.5.30, 5.5.3.5.31 and 5.5.3.5.36).
 A held probe is never lost: while any probe is held, a probe that finds every slot owed is held with it, and held probes take freed slots one per pass, after the commands the port still keeps or offers before its timer service.
 `probes_held` counts each time a probe is held, not the probes waiting.
-While the port keeps or offers commands that take the freed slots, or no owed frame is accepted, a held probe keeps waiting: its timer is re-armed every 1 ms and its sink's probing does not advance until the probe is owed or cancelled.
+While the port keeps or offers commands that take the freed slots, or no owed frame is accepted, a held probe keeps waiting: each call that serves it sets a new deadline 1 ms after that service, and its sink's probing does not advance until the probe is owed or cancelled.
 A held probe is never dropped for want of a slot; it is cancelled only when its sink stops probing, as when its talker departs or a BIND_RX binds the sink to another talker, or when a held retry's earlier probe is answered.
-With no probe held, no BIND_RX waiting and [no due timer left](#acmp-expiries-in-one-call) by the previous call of its interface, a timer probe that finds every slot owed after the kept command is counted in `probes_lost`, and its timeout recovers it; so is one that falls due while a BIND_RX is declined behind the full set.
+With no probe held, no BIND_RX waiting and [no due timer left](#acmp-expiries-in-one-call) by the last call of any interface, a timer probe that finds every slot owed after the kept command is counted in `probes_lost`, and its timeout recovers it; so is one that falls due while a BIND_RX is declined behind the full set.
 Deliver no later ACMP frame before a kept one, so commands keep their arrival order.
 `acmp_rx` returns true for every frame it takes, including malformed, foreign and probe-response frames.
 It also returns false for refused callback re-entry.
@@ -328,7 +328,7 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 | `stream`, `tk_failed` | Settled stream held for `env->srp`, and whether its registered Talker attribute is Talker Failed. |
 | `disc_running`, `discovered`, `disc_interface_index`, `disc_available_index` | Discovery activity and the remote talker's last interface and available indices. |
 | `timer`, `timer_deadline`, `timer_held` | Connection timer and absolute deadline. A held TMR_NO_RESP waits for its owed probe to leave. |
-| `probe_held` | The probe this timer's expiry sends is held for a waiting BIND_RX or behind another held probe; the timer is re-armed 1 ms on until a slot is free. |
+| `probe_held` | The probe this timer's expiry sends is held: for a waiting BIND_RX, behind another held probe or after a call that left due timers. Serving it sets its deadline 1 ms on, until a slot is free. |
 | `adp_armed`, `adp_deadline` | Discovery timer state and its absolute millisecond deadline. It runs beside the connection timer. |
 | `admitted`, `admitted_talker` | Admission state last supplied to the ingress port for that sink. |
 | `published_bound`, `published_started`, `published_stream` | Last triple supplied to `ports->publish`, preserved across sink reset and rollback. |
@@ -352,16 +352,17 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 
 ### ACMP expiries in one call
 
-[ACMP-15](REQUIREMENTS.md#acmp-expiries-in-one-call) limits what one `acmp_timer_expired` call serves to `ACMP_EXPIRIES_PER_CALL` due timers, 2 by default. A build may define another value of at least 1.
+[ACMP-15](REQUIREMENTS.md#acmp-expiries-in-one-call) limits what one `acmp_timer_expired` call serves to `ACMP_EXPIRIES_PER_CALL` due timers, 2 by default. A build may define another whole number of at least 1.
 The limit is per interface: a dispatch pass that calls it for each of n interfaces serves up to n times as many.
 The sink with the longest overdue timer is served first, the lowest sink index on a tie. At that sink a due discovery ends before its connection timer is served, so no probe goes to a talker that has just aged.
 Every expiry served counts one: an aged discovery, a probe that is only held for a waiting BIND_RX, and a second expiry of the same sink in the call.
 The timers left keep their state and deadlines. The port gets the oldest of them again through `ports->timer`, and that deadline is then due: now or past.
 A port must post an expiry at once for a past deadline and dispatch it later, as for a zero delay. Compare deadlines as signed 32-bit differences: a port that computes a delay by unsigned subtraction would wait 49 days.
-With one call a pass, d timers due together and nothing else falling due meanwhile, the last one is served in the pass (d - 1) / `ACMP_EXPIRIES_PER_CALL` passes after the first, rounded down. A delay of 0 ms drawn in one of those calls adds an expiry. Its probe's TMR_NO_RESP runs from when that probe leaves.
-Between two calls the owed queue can fill, so a call that leaves due timers sets its interface's bit in `left_if`. In the interface's next call a probe that finds every slot owed is [held](#acmp-owed-bound), not lost, until it leaves or is cancelled. That covers a probe that falls due only in that next call as well: holding it costs one more try, losing it costs a repeat that Milan v1.2 5.5.3.5.16 asks for. The limit therefore drops no probe. The bit is cleared by the first call that leaves nothing due.
+For d independent expiries with no cancellation or new work, allow d / `ACMP_EXPIRIES_PER_CALL` calls, rounded up. A discovery that ends can cancel its sink's connection timer; a delay of 0 ms drawn in one of those calls adds an expiry. A probe's TMR_NO_RESP runs from when that probe leaves.
+A port that dispatches once a tick calls again in the same tick while the deadline it holds is due, or defines a larger limit; otherwise the last of d timers is served (d - 1) / `ACMP_EXPIRIES_PER_CALL` ticks late, rounded down. Calling again keeps the delay small and serves more expiries in that tick; one call a tick bounds the work of the tick and adds that delay. The repeated calls end by themselves, since a held probe gets a deadline 1 ms on.
+Between two calls the owed queue can fill, so a call that leaves due timers sets its interface's bit in `left_if`. While the bit of any interface is set, a probe of any interface that finds every slot owed is [held](#acmp-owed-bound), not lost, until it leaves or is cancelled: the interfaces share the owed queue. That covers a probe that falls due only in a later call as well: holding it costs one more try, losing it costs a repeat that Milan v1.2 5.5.3.5.16 asks for. A bit is cleared by the first call of its interface that leaves nothing due.
 The sinks bound to one talker that ages therefore lose their discovery over several calls: one that is probing turns passive, a settled one keeps its connection. A matching ENTITY_AVAILABLE that arrives between them renews the discovery of the sinks not served yet.
-While a BIND_RX waits, one call holds at most `ACMP_EXPIRIES_PER_CALL` probes again, so with h held probes and no other timer due each is tried again within h / `ACMP_EXPIRIES_PER_CALL` calls, rounded up.
+While a BIND_RX waits, one call holds at most `ACMP_EXPIRIES_PER_CALL` probes. A hold sets a new deadline 1 ms after service. Dispatch that timer when it is due and selected.
 
 ### ACMP changed-sink walk
 

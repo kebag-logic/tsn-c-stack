@@ -37,7 +37,9 @@
 
 _Static_assert(sizeof ((struct acmp_owed *)0)->release * 8u >= ACMP_MAX_SINKS,
 	       "the owed release mask holds a bit for every sink");
-_Static_assert((ACMP_EXPIRIES_PER_CALL) > 0, "a call serves at least one due timer");
+_Static_assert(_Generic((ACMP_EXPIRIES_PER_CALL), float: 0, double: 0, long double: 0,
+			default: (ACMP_EXPIRIES_PER_CALL) > 0),
+	       "a call serves a whole number of due timers, at least one");
 _Static_assert(ACMP_MAX_SINKS <= UINT8_MAX, "the owed probe_of names one plus the index of every sink");
 
 #ifdef CTRL_REENTRY_ASSERT
@@ -880,7 +882,7 @@ static void probe(struct acmp *a, unsigned k)
 
 // REQ: ACMP-12, ACMP-09, ACMP-15
 // Milan v1.2 5.5.3.5.3; Milan v1.2 Table 5.26
-static bool probe_yields(const struct acmp *a, unsigned interface)
+static bool probe_yields(const struct acmp *a)
 {
 	if (a->bind_waiting) {
 		return true;
@@ -888,7 +890,7 @@ static bool probe_yields(const struct acmp *a, unsigned interface)
 	if (a->owed_count < ACMP_OWED_MAX) {
 		return false;
 	}
-	if (((a->left_if >> interface) & 1u) != 0u) {
+	if (a->left_if != 0u) {
 		return true;
 	}
 	for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
@@ -904,7 +906,7 @@ static void sm_expired(struct acmp *a, unsigned k)
 	struct acmp_sink *s = &a->sinks[k];
 	enum acmp_timer kind = s->timer;
 	bool probes = kind == ACMP_TIMER_DELAY || (kind == ACMP_TIMER_NO_RESP && s->state == ACMP_PRB_W_RESP);
-	if (probes && probe_yields(a, s->interface)) {
+	if (probes && probe_yields(a)) {
 		s->timer_deadline = now(a) + 1u;
 		s->probe_held = true;
 		a->probes_held++;

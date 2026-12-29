@@ -45,7 +45,7 @@ Both Linux and bare-metal RV32 are required.
 
 | ID | Required behavior | Clause |
 |---|---|---|
-| ACMP-15 | In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. After a call that left due timers, the interface's next call holds each probe that finds the owed set full instead of losing it. | [Local expiry contract](PORTING.md#acmp-expiries-in-one-call); [Milan v1.2 5.5.3.5 and 5.6.4.5.4](https://avnu.org/resource/milan-specification/) |
+| ACMP-15 | In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. While the last call of any interface left due timers, hold each probe that finds the owed set full instead of losing it. | [Local expiry contract](PORTING.md#acmp-expiries-in-one-call); [Milan v1.2 5.5.3.5 and 5.6.4.5.4](https://avnu.org/resource/milan-specification/) |
 
 ## ACMP binding saved before its response
 

@@ -2400,8 +2400,8 @@
   {
     "name": "owed-timer-probe-not-held",
     "path": "src/acmp.c",
-    "old": "\tif (probes && probe_yields(a, s->interface)) {",
-    "new": "\tif (probes && probe_yields(a, s->interface) && kind == ACMP_TIMER_NONE) {",
+    "old": "\tif (probes && probe_yields(a)) {",
+    "new": "\tif (probes && probe_yields(a) && kind == ACMP_TIMER_NONE) {",
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
@@ -9576,19 +9576,57 @@
     ]
   },
   {
-    "name": "expiry-left-read-for-every-interface",
+    "name": "expiry-left-read-for-its-own-interface",
     "path": "src/acmp.c",
-    "old": "\tif (((a->left_if >> interface) & 1u) != 0u) {",
-    "new": "\t(void)interface;\n\tif (a->left_if != 0u) {",
+    "old": "\tif (probes && probe_yields(a)) {",
+    "new": "\tif (probes && (a->bind_waiting || a->left_if == 0u || ((a->left_if >> s->interface) & 1u) != 0u) && probe_yields(a)) {",
     "kills": [
       {
-        "test": "AcmpExpiry.TimersLeftOnOneInterfaceHoldNoProbeOfTheOther",
-        "needle": "X12 with nothing left on its own interface and no probe held, a probe that finds the queue full is lost",
+        "test": "AcmpExpiry.TimersLeftOnOneInterfaceHoldTheProbeOfTheOther",
+        "needle": "X12 a probe that finds the queue full is held while any interface has due timers left, and lost when none has",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.AProbeLeftOnOneInterfaceKeepsTheProbeOfTheOther",
+        "needle": "keeps the other interface's probe from being lost",
         "arm": "acmp_expiry"
       }
     ],
     "original_tests": [
-      "AcmpExpiry.TimersLeftOnOneInterfaceHoldNoProbeOfTheOther"
+      "AcmpExpiry.TimersLeftOnOneInterfaceHoldTheProbeOfTheOther",
+      "AcmpExpiry.AProbeLeftOnOneInterfaceKeepsTheProbeOfTheOther"
+    ]
+  },
+  {
+    "name": "expiry-left-noted-on-the-first-interface",
+    "path": "src/acmp.c",
+    "old": "\t\ta->left_if |= 1u << interface;\n",
+    "new": "\t\ta->left_if |= 1u;\n",
+    "kills": [
+      {
+        "test": "AcmpExpiry.EachInterfaceNotesTheTimersItLeftAcrossTheClockWrap",
+        "needle": "X22 each interface's note says whether its own last call left due timers",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.EachInterfaceNotesTheTimersItLeftAcrossTheClockWrap"
+    ]
+  },
+  {
+    "name": "expiry-left-holds-no-first-probe",
+    "path": "src/acmp.c",
+    "old": "\tif (probes && probe_yields(a)) {",
+    "new": "\tif (probes && (kind == ACMP_TIMER_NO_RESP || a->bind_waiting) && probe_yields(a)) {",
+    "kills": [
+      {
+        "test": "AcmpExpiry.AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull",
+        "needle": "X21 a first probe that the last call left due is held, not lost",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull"
     ]
   },
   {

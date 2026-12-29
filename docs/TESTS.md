@@ -104,20 +104,23 @@ In the `AcmpOwed` fixture, `pass()` is one pass of the port the [ACMP owed bound
 | [AcmpDebug.TheCheckReachesTheLastSink](../tests/test_acmp_debug.cpp#L89) | record-check-stops-at-sink-31 | ACMP-13, ACMP-14 |
 | [AcmpExpiry.ADepartedTalkersHeldProbesLeaveTheOtherSinksProbeProtected](../tests/test_acmp_expiry.cpp#L314) | expiry-left-not-noted | ACMP-15, ACMP-12 |
 | [AcmpExpiry.ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue](../tests/test_acmp_expiry.cpp#L408) | expiry-discovery-behind-every-timer; expiry-discovery-before-every-timer | ACMP-15, ACMP-06 |
-| [AcmpExpiry.AProbeDueBeforeItsSinksDiscoveryLeavesTheDiscoveryAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L513) | acmp-no-adp-due-unsigned | ACMP-15, ACMP-06 |
+| [AcmpExpiry.AFirstProbeLeftForALaterCallIsHeldWhenTheQueueIsFull](../tests/test_acmp_expiry.cpp#L552) | expiry-left-holds-no-first-probe | ACMP-15, ACMP-12 |
+| [AcmpExpiry.AProbeDueBeforeItsSinksDiscoveryLeavesTheDiscoveryAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L601) | acmp-no-adp-due-unsigned | ACMP-15, ACMP-06 |
 | [AcmpExpiry.AProbeLeftForALaterCallIsHeldWhenTheQueueIsFull](../tests/test_acmp_expiry.cpp#L265) | expiry-left-not-noted; expiry-left-noted-only-for-a-waiting-bind | ACMP-15, ACMP-12 |
+| [AcmpExpiry.AProbeLeftOnOneInterfaceKeepsTheProbeOfTheOther](../tests/test_acmp_expiry.cpp#L514) | expiry-left-read-for-its-own-interface | ACMP-15, ACMP-12 |
 | [AcmpExpiry.AQueueThatStaysFullHoldsEveryProbeAndNoneForEver](../tests/test_acmp_expiry.cpp#L345) | expiry-left-noted-only-for-a-waiting-bind | ACMP-15, ACMP-12 |
 | [AcmpExpiry.ASecondExpiryOfTheSameSinkCounts](../tests/test_acmp_expiry.cpp#L215) | expiry-sinks-counted | ACMP-15, ACMP-05 |
 | [AcmpExpiry.ASinksDiscoveryAndItsTimerDueTogetherAreTwo](../tests/test_acmp_expiry.cpp#L389) | expiry-discovery-and-its-timer-count-one | ACMP-15, ACMP-06 |
 | [AcmpExpiry.ASinksDiscoveryEndsBeforeItsOlderProbe](../tests/test_acmp_expiry.cpp#L193) | expiry-probe-before-discovery | ACMP-15, ACMP-06 |
-| [AcmpExpiry.ATimerThatFallsDueDuringTheCallIsServedInIt](../tests/test_acmp_expiry.cpp#L526) | acmp-expiry-due-at-its-first-read | ACMP-15 |
+| [AcmpExpiry.ATimerThatFallsDueDuringTheCallIsServedInIt](../tests/test_acmp_expiry.cpp#L614) | acmp-expiry-due-at-its-first-read | ACMP-15 |
 | [AcmpExpiry.AnAgedDiscoveryCountsAndTheRestStayDue](../tests/test_acmp_expiry.cpp#L169) | acmp-expiry-not-consumed; expiry-unbounded; expiry-aging-not-counted | ACMP-15, ACMP-06 |
 | [AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted](../tests/test_acmp_expiry.cpp#L471) | acmp-expiry-takes-every-interface; expiry-left-not-noted; expiry-left-never-cleared; expiry-left-cleared-for-every-interface | ACMP-15 |
+| [AcmpExpiry.EachInterfaceNotesTheTimersItLeftAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L580) | expiry-left-noted-on-the-first-interface | ACMP-15 |
 | [AcmpExpiry.EveryConfiguredSinkIsServedInDeadlineOrderAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L440) | expiry-choice-stops-at-sink-31 | ACMP-15 |
 | [AcmpExpiry.HeldProbesCountAndNeverShutOutATimeout](../tests/test_acmp_expiry.cpp#L240) | expiry-lowest-sink-first; expiry-held-probe-not-counted | ACMP-15, ACMP-12 |
 | [AcmpExpiry.TheLongestOverdueTimersLeaveFirstAcrossTheClockWrap](../tests/test_acmp_expiry.cpp#L137) | expiry-unbounded; expiry-lowest-sink-first; expiry-last-sink-on-a-tie; expiry-left-timers-moved; expiry-past-deadline-moved | ACMP-15 |
-| [AcmpExpiry.TimersLeftOnOneInterfaceHoldNoProbeOfTheOther](../tests/test_acmp_expiry.cpp#L496) | expiry-left-read-for-every-interface | ACMP-15, ACMP-12 |
-| [AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates](../tests/test_acmp_expiry.cpp#L537) | expiry-lowest-sink-first; expiry-retry-with-its-own-sequence | ACMP-15 |
+| [AcmpExpiry.TimersLeftOnOneInterfaceHoldTheProbeOfTheOther](../tests/test_acmp_expiry.cpp#L496) | expiry-left-read-for-its-own-interface | ACMP-15, ACMP-12 |
+| [AcmpExpiry.WithTheClockHeldEveryBoundEndsInTheSameFramesAndStates](../tests/test_acmp_expiry.cpp#L625) | expiry-lowest-sink-first; expiry-retry-with-its-own-sequence | ACMP-15 |
 | [AcmpFresh.ClockWrap](../tests/test_acmp.cpp#L2598) | dafresh-absolute-clock | ACMP-11 |
 | [AcmpFresh.ConfiguredWindow](../tests/test_acmp.cpp#L2607) | dafresh-fixed-window | ACMP-11 |
 | [AcmpFresh.DeferredAnswer](../tests/test_acmp.cpp#L2647) | dafresh-refused-answer | ACMP-11, ACMP-09 |
