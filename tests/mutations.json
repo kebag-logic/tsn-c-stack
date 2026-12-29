@@ -5229,18 +5229,18 @@
     ]
   },
   {
-    "name": "maap-malformed-source-zero",
+    "name": "maap-zero-source-refused",
     "path": "src/maap.c",
-    "old": "mac_at(f + 6) == 0u",
-    "new": "false",
+    "old": "(f[6] & 1u) != 0u",
+    "new": "mac_at(f + 6) == 0u || (f[6] & 1u) != 0u",
     "kills": [
       {
-        "test": "MaapCore.MalformedAndVersionCompatibility",
-        "needle": "malformed input is rejected"
+        "test": "MaapCore.ZeroSourcePeer",
+        "needle": "a zero source address is a peer's"
       }
     ],
     "original_tests": [
-      "MaapCore.MalformedAndVersionCompatibility"
+      "MaapCore.ZeroSourcePeer"
     ]
   },
   {
