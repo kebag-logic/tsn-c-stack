@@ -283,6 +283,24 @@ TEST(MaapCore, ZeroSourcePeer) {
     EXPECT_EQ(defended.core.conflicts, 1u) << "its DEFEND answers our PROBE";
     EXPECT_NE(defended.core.base, kBase);
 
+    CoreRig probing; probing.begin();
+    probing.receive(pdu(3, kBase + 7, 8, kZero));
+    EXPECT_EQ(probing.core.conflicts, 1u) << "its ANNOUNCE takes the range we probe";
+    EXPECT_EQ(probing.core.state, MAAP_PROBE);
+    EXPECT_NE(probing.core.base, kBase);
+
+    CoreRig late; late.acquire();
+    auto conflict = pdu(2, kBase, 8, kZero, kMac);
+    put(conflict, 34, 6, kBase + 5); put(conflict, 40, 2, 3);
+    const auto sent = late.frames.size();
+    late.receive(conflict);
+    EXPECT_EQ(late.core.conflicts, 1u) << "its late DEFEND takes the range from a defender";
+    EXPECT_EQ(late.core.state, MAAP_PROBE);
+    EXPECT_FALSE(late.valid) << "the range is withdrawn";
+    ASSERT_EQ(late.frames.size(), sent + 1u);
+    EXPECT_EQ(late.frames.back(), pdu(1, late.core.base, 8, kMac)) << "a PROBE for a new range";
+    EXPECT_NE(late.core.base, kBase);
+
     CoreRig probed; probed.acquire();
     probed.receive(pdu(1, kBase + 4, 8, kZero));
     auto answer = pdu(2, kBase + 4, 8, kMac, kZero);

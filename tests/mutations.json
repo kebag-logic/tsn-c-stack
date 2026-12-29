@@ -5244,6 +5244,36 @@
     ]
   },
   {
+    "name": "maap-zero-source-late-defend-ignored",
+    "path": "src/maap.c",
+    "old": "m->base < end) {",
+    "new": "m->base < end &&\n\t\t    !(type == MAAP_MSG_DEFEND && m->state == MAAP_DEFEND && peer == 0u)) {",
+    "kills": [
+      {
+        "test": "MaapCore.ZeroSourcePeer",
+        "needle": "its late DEFEND takes the range from a defender"
+      }
+    ],
+    "original_tests": [
+      "MaapCore.ZeroSourcePeer"
+    ]
+  },
+  {
+    "name": "maap-zero-source-probing-announce-ignored",
+    "path": "src/maap.c",
+    "old": "m->base < end) {",
+    "new": "m->base < end &&\n\t\t    !(type == MAAP_MSG_ANNOUNCE && m->state == MAAP_PROBE && peer == 0u)) {",
+    "kills": [
+      {
+        "test": "MaapCore.ZeroSourcePeer",
+        "needle": "its ANNOUNCE takes the range we probe"
+      }
+    ],
+    "original_tests": [
+      "MaapCore.ZeroSourcePeer"
+    ]
+  },
+  {
     "name": "maap-malformed-source-group",
     "path": "src/maap.c",
     "old": "(f[6] & 1u) != 0u",
