@@ -91,10 +91,10 @@ This is the redelivery rule the bound below assumes. A refused `acmp_poll` frees
 Timer service first could let a probe take the freed slot, and the kept command would be declined again for another pass.
 Delivering first gives the kept command the freed slot, but a kept BIND_RX also needs the next one.
 Offering fewer waiting frames, such as one per accepting poll, can leave a slot free at timer service after a frame that needs no answer or a BIND_RX that is only answered, and a timer probe owed there delays each later kept command one pass.
-While `bind_waiting` is set, at most one owed slot is free, and the BIND_RX needs it. A timer probe, a TMR_DELAY expiry or a TMR_NO_RESP retry of any sink, that is served then or while every slot is owed is held instead of owed: it keeps its deadline, takes no place of the [expiries in one call](#acmp-expiries-in-one-call), and the port is asked again 1 ms after that service ([Milan v1.2 5.5.3.5](https://avnu.org/resource/milan-specification/), 5.5.3.5.3, 5.5.3.5.10 and 5.5.3.5.16; [Milan v1.2 Table 5.26](https://avnu.org/resource/milan-specification/)).
+While `bind_waiting` is set, at most one owed slot is free, and the BIND_RX needs it. A timer probe, a TMR_DELAY expiry or a TMR_NO_RESP retry of any sink, that is served then or while every slot is owed is held instead of owed: it takes a number, uses no place of the [expiries in one call](#acmp-expiries-in-one-call), and the port is asked again 1 ms after that service ([Milan v1.2 5.5.3.5](https://avnu.org/resource/milan-specification/), 5.5.3.5.3, 5.5.3.5.10 and 5.5.3.5.16; [Milan v1.2 Table 5.26](https://avnu.org/resource/milan-specification/)).
 No other expiry is held: a TMR_RETRY or TMR_NO_TK expiry, or the TMR_NO_RESP that ends PRB_W_RESP2, sends no probe and takes its transition when [its turn](#acmp-expiries-in-one-call) comes ([Milan v1.2 5.5.3.5](https://avnu.org/resource/milan-specification/), 5.5.3.5.23, 5.5.3.5.30 and 5.5.3.5.36).
 A held probe is never lost: it stays held at each service that still finds every slot owed or a BIND_RX waiting, and held probes take freed slots one per pass, after the commands the port still keeps or offers before its timer service.
-The last free slot goes to the held probe that has waited longest, whichever interface its sink is on; any other probe that is due then is held. So each held probe gets its turn, also when commands leave a slot free only now and then.
+A free slot goes to the held probe with the lowest number, whichever interface its sink is on and whichever interface's `acmp_timer_expired` finds the slot; a probe that is not held leaves only when none is. So each held probe gets its turn, also when commands leave a slot free only now and then.
 `probes_held` counts a held probe once, however long it waits; it is not the number of probes waiting.
 While the port keeps or offers commands that take the freed slots, or no owed frame is accepted, a held probe keeps waiting, and its sink's probing does not advance until the probe is owed or cancelled.
 A held probe is never dropped for want of a slot; it is cancelled only when its sink stops probing, as when its talker departs or a BIND_RX binds the sink to another talker, or when a held retry's earlier probe is answered.
@@ -112,7 +112,7 @@ Each slot an accepted poll frees goes to the oldest kept command, and no timer p
 A command in the backlog the port keeps when the egress returns, or one that joins it before it empties, therefore leaves in pass n + 1 + f + r, where n, `ACMP_OWED_MAX` or one less, is the number of frames owed when the egress returns (one less only when the first kept frame is a BIND_RX declined with one slot free), f counts the frames owed by the kept commands ahead of it and r the polls refused since the egress returned.
 A kept command owes two frames if it is a BIND_RX that starts a binding, its response and its first PROBE_TX, and one if it is any other command, a BIND_RX that is only answered included; a kept frame that needs no answer owes none.
 So the first kept command, a BIND_RX included, leaves in pass n + 1 (`ACMP_OWED_MAX` + 1 from a full set) after the egress returns when no poll is refused, whatever timer probes fall due meanwhile. A deferred BIND_RX's first PROBE_TX leaves in the next pass.
-Held probes follow the frames of the last kept command, one per pass, the longest waiting first. A held probe is never dropped for want of a slot, and it takes a freed slot only at timer service with no BIND_RX waiting, after every command the core takes first, whether kept or offered for the first time, so no command answer waits for it. Its wait has no upper limit while commands keep taking the freed slots; its own TMR_NO_RESP runs from when it leaves.
+Held probes follow the frames of the last kept command, one per pass, the lowest number first. A held probe is never dropped for want of a slot, and it takes a freed slot only at timer service with no BIND_RX waiting, after every command the core takes first, whether kept or offered for the first time, so no command answer waits for it. Its wait has no upper limit while commands keep taking the freed slots; its own TMR_NO_RESP runs from when it leaves.
 Each answer must leave within the 200 ms command timeouts of [Milan v1.2 Table 5.26](https://avnu.org/resource/milan-specification/), counted from the command's arrival, which comes at most one egress hold before the egress returns.
 Budget the egress hold for the deepest backlog the port keeps: with passes p ms apart, the hold plus (`ACMP_OWED_MAX` + 1 + f + r) * p ms must stay within 200 ms for the last command it keeps.
 For Q kept commands f is at most 2 * (Q - 1), so with 1 ms passes and no refused poll a hold of at most 193 - 2 * Q ms meets every timeout: 191 ms for one kept command, 189 ms for two.
@@ -329,11 +329,12 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 | `stream`, `tk_failed` | Settled stream held for `env->srp`, and whether its registered Talker attribute is Talker Failed. |
 | `disc_running`, `discovered`, `disc_interface_index`, `disc_available_index` | Discovery activity and the remote talker's last interface and available indices. |
 | `timer`, `timer_deadline`, `timer_held` | Connection timer and absolute deadline. A held TMR_NO_RESP waits for its owed probe to leave. |
-| `probe_held` | The probe this timer's expiry sends is held: every slot was owed, a BIND_RX waited, or a probe held for longer needed the last free slot. `timer_deadline` still tells since when it waits, up to 2^30 ms. |
+| `probe_held` | The probe this timer's expiry sends is held: every slot was owed or a BIND_RX waited. `timer_deadline` is then 1 ms after the last service of its interface that found no slot. |
 | `adp_armed`, `adp_deadline` | Discovery timer state and its absolute millisecond deadline. It runs beside the connection timer. |
 | `admitted`, `admitted_talker` | Admission state last supplied to the ingress port for that sink. |
 | `published_bound`, `published_started`, `published_stream` | Last triple supplied to `ports->publish`, preserved across sink reset and rollback. |
 | `change_owed` | Owed frames whose acceptance releases this sink's pending change. |
+| `held_number` | `probes_held` as it was when the probe was first held; the lowest number leaves first. Numbers are compared across their wrap: only 2^31 holds without one free slot could mistake the order. |
 | `reported` | View last reported through `env->changed`. |
 | `saved` | Binding record last announced through `env->persist`. |
 | `acmp_owed.interface`, `frame` | Output interface and complete frame waiting for room. |
@@ -345,7 +346,6 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 | `now_read`, `now` | Whether this entry sampled time, and its latest clock value. |
 | `bind_waiting` | A BIND_RX was declined with one owed slot free since the last accepted owed frame, so timer probes are held. |
 | `timer_armed`, `timer_at` | Timer state and absolute deadline held by each interface's port. |
-| `held_until` | When each interface's port is asked again for its held probes: 1 ms after the last service that held one. |
 | `dirty` | Bit s of word s / 32 marks sink s changed since the last entry completion; `ACMP_DIRTY_WORDS` words, one at up to 32 sinks. |
 | `dirty_if` | Bit i marks interface i, whose timer the next completion re-arms. |
 | `unsaved` | Bit s of word s / 32 marks sink s whose binding record may have moved since the last persistence; the same word count as `dirty`. |
@@ -355,7 +355,7 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 
 [ACMP-15](REQUIREMENTS.md#acmp-expiries-in-one-call) limits what one `acmp_timer_expired` call serves to `ACMP_EXPIRIES_PER_CALL` due timers, 2 by default. A build may define another whole number of at least 1.
 The limit is per interface: a dispatch pass that calls it for each of n interfaces serves up to n times as many.
-The sink with the longest overdue timer is served first, the lowest sink index on a tie. At that sink a due discovery ends before its connection timer is served, so no probe goes to a talker that has just aged.
+The sink with the longest overdue timer is served first, the lowest sink index on a tie; only a [held probe](#acmp-owed-bound) that finds a slot free goes before it, also one of another interface. At that sink a due discovery ends before its connection timer is served, so no probe goes to a talker that has just aged.
 Every expiry served counts one: an aged discovery, a probe that leaves or is owed, and a second expiry of the same sink in the call. A probe that is only held counts none, so held probes keep no other timer waiting.
 The timers left keep their state and deadlines. The port gets the oldest of them again through `ports->timer`, and that deadline is then due: now or past.
 A port must post an expiry at once for a past deadline and dispatch it later, as for a zero delay. Compare deadlines as signed 32-bit differences: a port that computes a delay by unsigned subtraction would wait 49 days.
@@ -363,7 +363,7 @@ For d independent expiries with no cancellation or new work, allow d / `ACMP_EXP
 A port that dispatches once a tick calls again in the same tick while the deadline it holds is due, or defines a larger limit; otherwise the last of d timers is served (d - 1) / `ACMP_EXPIRIES_PER_CALL` ticks late, rounded down. Calling again keeps the delay small and serves more expiries in that tick; one call a tick bounds the work of the tick and adds that delay. The repeated calls end by themselves, since the port gets a time 1 ms on for a held probe.
 Between two calls the owed queue can fill, from any interface: they share it. A probe left for a later call of `acmp_timer_expired` that then finds every slot owed is [held](#acmp-owed-bound), not lost, like any other timer probe, until it leaves or is cancelled.
 The sinks bound to one talker that ages therefore lose their discovery over several calls: one that is probing turns passive, a settled one keeps its connection. A matching ENTITY_AVAILABLE that arrives between them renews the discovery of the sinks not served yet.
-A held probe keeps its deadline, which is its place in the order; the port gets 1 ms after the service for it, never that past deadline. An age counts up to 2^30 ms, 12.4 days, and probes held for longer are equally old.
+A held probe's place in the order is its number, so no length of wait changes it. Its deadline moves to 1 ms after each service of its interface that finds no slot, and the port gets that time. When a call serves a held probe of another interface, it sets or ends that interface's timer too.
 
 ### ACMP changed-sink walk
 

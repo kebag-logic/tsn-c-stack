@@ -1198,11 +1198,10 @@ TEST_F(AcmpCore, A19AProbeWithoutRoomWaitsForItsSlot) {
     for (unsigned k = 0; k < ACMP_OWED_MAX; ++k) {
         rx(command(spec::MSG_GET_RX_STATE_COMMAND, 1, 0, 0, kCtl2));
     }
-    const std::uint32_t since = a.sinks[0].timer_deadline;
     fire(0);
     EXPECT_TRUE(a.probes_held == 1u && a.sinks[0].probe_held && a.sinks[0].state == ACMP_PRB_W_DELAY &&
-                a.sinks[0].timer == ACMP_TIMER_DELAY && a.sinks[0].timer_deadline == since)
-        << "A19 a probe the full queue cannot take is held and counted, and keeps its deadline";
+                a.sinks[0].timer == ACMP_TIMER_DELAY && a.sinks[0].timer_deadline == fk.now + 1u)
+        << "A19 a probe the full queue cannot take is held and counted, and due again 1 ms on";
     EXPECT_TRUE(fk.armed[0] && fk.at[0] == fk.now + 1u) << "A19 the port is asked again 1 ms on, not at once";
     fk.room = true;
     for (unsigned k = 0; k < ACMP_OWED_MAX; ++k) {
@@ -3268,7 +3267,7 @@ TEST_F(AcmpOwed, AFullSetHoldsARetryWithNoOtherProbeHeld) {
     fk.now = a.sinks[1].timer_deadline;
     acmp_timer_expired(&a, 0);
     EXPECT_TRUE(a.probes_held == 2u && !a.bind_waiting && a.sinks[1].probe_held && a.sinks[1].state == ACMP_PRB_W_RESP &&
-                a.sinks[1].timer_deadline == fk.now)
+                a.sinks[1].timer_deadline == fk.now + 1u)
         << "with no probe held and no BIND_RX waiting, a retry that finds every slot owed is held all the same";
 }
 
@@ -3311,7 +3310,7 @@ TEST_F(AcmpOwed, ARetryBehindTheFullSetIsHeldAndFollowsTheDeclinedBind) {
     fk.now = a.sinks[2].timer_deadline;
     acmp_timer_expired(&a, 0);
     EXPECT_TRUE(a.sinks[2].probe_held && a.probes_held == 1u && a.sinks[2].state == ACMP_PRB_W_RESP &&
-                a.sinks[2].timer == ACMP_TIMER_NO_RESP && a.sinks[2].timer_deadline == fk.now)
+                a.sinks[2].timer == ACMP_TIMER_NO_RESP && a.sinks[2].timer_deadline == fk.now + 1u)
         << "a retry falling due while a BIND_RX waits behind the full set is held by the full set itself";
     release_after_hold();
     const Sent* s = answer(spec::MSG_BIND_RX_RESPONSE, 0x7E88);
@@ -3388,8 +3387,8 @@ TEST_F(AcmpOwed, RefusedPollLeavesTheBindWaitingAndItsHold) {
             }
             if (n == 2u) {
                 EXPECT_TRUE(a.sinks[2].probe_held && a.probes_held == 1u && a.owed_count == ACMP_OWED_MAX - 1u &&
-                            a.sinks[2].timer_deadline == fk.now && a.sinks[2].state == ACMP_PRB_W_RESP)
-                    << "a retry falling due in the refused pass is held and keeps its deadline";
+                            a.sinks[2].timer_deadline == fk.now + 1u && a.sinks[2].state == ACMP_PRB_W_RESP)
+                    << "a retry falling due in the refused pass is held and due again 1 ms on";
             }
         }
         const Sent* s = answer(spec::MSG_BIND_RX_RESPONSE, 0x7F88);

@@ -397,6 +397,7 @@ struct acmp_sink {
 	uint64_t published_stream;
 
 	uint8_t change_owed;
+	uint32_t held_number;
 	struct acmp_sink_view reported;
 	uint8_t saved[ACMP_BINDING_BYTES];
 };
@@ -431,7 +432,6 @@ struct acmp {
 	uint32_t now;
 	bool timer_armed[ACMP_MAX_INTERFACES];
 	uint32_t timer_at[ACMP_MAX_INTERFACES];
-	uint32_t held_until[ACMP_MAX_INTERFACES];
 	// REQ: ACMP-13
 	uint32_t dirty[ACMP_DIRTY_WORDS];
 	uint32_t dirty_if;

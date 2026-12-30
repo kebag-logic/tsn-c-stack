@@ -375,7 +375,7 @@ static int acmp_owed_smoke(void)
     owed_pass(&core, &p, bind_rx, &keeping);
     CHECK(!keeping && core.owed_count == ACMP_OWED_MAX && core.sinks[1].bound && core.sinks[0].probe_held, 105);
     for (unsigned n = 0; n < 4 * ACMP_OWED_MAX && core.owed_count != 0; ++n) owed_pass(&core, &p, bind_rx, &keeping);
-    CHECK(core.owed_count == 0 && p.logged == ACMP_OWED_MAX + 3 && core.probes_held == 2, 106);
+    CHECK(core.owed_count == 0 && p.logged == ACMP_OWED_MAX + 3 && core.probes_held == 1, 106);
     CHECK(p.msg[ACMP_OWED_MAX] == 7 && p.uid[ACMP_OWED_MAX] == 1 && p.sent_at[ACMP_OWED_MAX] - released == ACMP_OWED_MAX + 1, 107);
     CHECK(p.msg[ACMP_OWED_MAX + 1] == 0 && p.uid[ACMP_OWED_MAX + 1] == 1, 108);
     CHECK(p.msg[ACMP_OWED_MAX + 2] == 0 && p.uid[ACMP_OWED_MAX + 2] == 0 && core.sinks[0].state == ACMP_PRB_W_RESP2, 109);

@@ -1751,8 +1751,8 @@
   {
     "name": "acmp-expiry-takes-every-interface",
     "path": "src/acmp.c",
-    "old": "\t\tif (s->interface != interface) {\n\t\t\tcontinue;\n\t\t}\n\t\tconst bool had = any;",
-    "new": "\t\t(void)interface;\n\t\tconst bool had = any;",
+    "old": "\t\tif (turn || s->interface != interface) {",
+    "new": "\t\t(void)interface;\n\t\tif (turn) {",
     "kills": [
       {
         "test": "AcmpCore.A17EachInterfaceTimerHoldsItsEarliestDeadline",
@@ -2396,8 +2396,8 @@
   {
     "name": "owed-timer-probe-not-held",
     "path": "src/acmp.c",
-    "old": "\t\tconst bool yields = probe_due(s, now(a)) && probe_yields(a, s);",
-    "new": "\t\tconst bool yields = probe_due(s, now(a)) && s->timer == ACMP_TIMER_NONE && probe_yields(a, s);",
+    "old": "if (no_slot && probe_due(s, now(a))) {",
+    "new": "if (no_slot && s->timer == ACMP_TIMER_NONE && probe_due(s, now(a))) {",
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
@@ -2486,8 +2486,8 @@
   {
     "name": "owed-full-set-holds-no-probe",
     "path": "src/acmp.c",
-    "old": "\tif (a->bind_waiting || a->owed_count >= ACMP_OWED_MAX) {",
-    "new": "\tif (a->bind_waiting) {",
+    "old": "const bool no_slot = a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;",
+    "new": "const bool no_slot = a->bind_waiting;",
     "kills": [
       {
         "test": "AcmpCore.A19AProbeWithoutRoomWaitsForItsSlot",
@@ -2597,8 +2597,8 @@
   {
     "name": "owed-hold-uncounted",
     "path": "src/acmp.c",
-    "old": "\t\t\ta->probes_held += s->probe_held ? 0u : 1u;\n",
-    "new": "",
+    "old": "\t\t\ts->held_number = s->probe_held ? s->held_number : a->probes_held++;\n",
+    "new": "\t\t\ts->held_number = s->probe_held ? s->held_number : a->probes_held;\n",
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
@@ -2617,8 +2617,8 @@
   {
     "name": "owed-hold-rearmed-late",
     "path": "src/acmp.c",
-    "old": "\t\t\ta->held_until[interface] = now(a) + 1u;",
-    "new": "\t\t\ta->held_until[interface] = now(a) + 2u;",
+    "old": "\t\t\ts->timer_deadline = now(a) + 1u;\n",
+    "new": "\t\t\ts->timer_deadline = now(a) + 2u;\n",
     "kills": [
       {
         "test": "AcmpCore.A19AProbeWithoutRoomWaitsForItsSlot",
@@ -2827,8 +2827,8 @@
   {
     "name": "owed-hold-at-seven",
     "path": "src/acmp.c",
-    "old": "\tif (a->bind_waiting || a->owed_count >= ACMP_OWED_MAX) {",
-    "new": "\tif (a->bind_waiting || a->owed_count + 1u >= ACMP_OWED_MAX) {",
+    "old": "const bool no_slot = a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;",
+    "new": "const bool no_slot = a->bind_waiting || a->owed_count + 1u >= ACMP_OWED_MAX;",
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
@@ -2842,8 +2842,8 @@
   {
     "name": "owed-hold-ignores-the-waiting-bind",
     "path": "src/acmp.c",
-    "old": "\tif (a->bind_waiting || a->owed_count >= ACMP_OWED_MAX) {",
-    "new": "\tif (a->owed_count >= ACMP_OWED_MAX) {",
+    "old": "const bool no_slot = a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;",
+    "new": "const bool no_slot = a->owed_count >= ACMP_OWED_MAX;",
     "kills": [
       {
         "test": "AcmpOwed.ProbesFallingDueInTheDrainWaitForTheDeferredBind",
@@ -2858,8 +2858,8 @@
   {
     "name": "owed-full-set-holds-one-interface",
     "path": "src/acmp.c",
-    "old": "\t\tconst bool yields = probe_due(s, now(a)) && probe_yields(a, s);",
-    "new": "\t\tconst bool yields = probe_due(s, now(a)) && (a->bind_waiting || s->interface == 0u) && probe_yields(a, s);",
+    "old": "if (no_slot && probe_due(s, now(a))) {",
+    "new": "if (no_slot && (a->bind_waiting || s->interface == 0u) && probe_due(s, now(a))) {",
     "kills": [
       {
         "test": "AcmpExpiry.AFullQueueHoldsTheProbeOfEitherInterface",
@@ -4414,8 +4414,8 @@
   {
     "name": "acmp-held-timer-expires",
     "path": "src/acmp.c",
-    "old": "\n\t\tearliest(&any, &at, sm_running(s) && !yields, s->timer_deadline);",
-    "new": "\n\t\tearliest(&any, &at, s->timer != ACMP_TIMER_NONE && !yields, s->timer_deadline);",
+    "old": "\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
+    "new": "\t\tearliest(&any, &at, s->timer != ACMP_TIMER_NONE, s->timer_deadline);\n\t\tif (any",
     "kills": [
       {
         "test": "AcmpCore.A27AnOwedProbeStartsItsTimerWhenItLeaves",
@@ -4429,8 +4429,8 @@
   {
     "name": "acmp-held-timer-armed",
     "path": "src/acmp.c",
-    "old": "\t\t\t\tearliest(&any, &at, sm_running(s), s->probe_held ? a->held_until[i] : s->timer_deadline);",
-    "new": "\t\t\t\tearliest(&any, &at, s->timer != ACMP_TIMER_NONE, s->probe_held ? a->held_until[i] : s->timer_deadline);",
+    "old": "\t\t\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);",
+    "new": "\t\t\t\tearliest(&any, &at, s->timer != ACMP_TIMER_NONE, s->timer_deadline);",
     "kills": [
       {
         "test": "AcmpCore.A27AnOwedProbeStartsItsTimerWhenItLeaves",
@@ -9320,7 +9320,7 @@
     "kills": [
       {
         "test": "AcmpExpiry.AHeldProbeUsesNoneOfTheCallsExpiries",
-        "needle": "X5 the timeout behind four held probes is served in the same call",
+        "needle": "X5 the timeouts behind four held probes are served in the same call",
         "arm": "acmp_expiry"
       }
     ],
@@ -9417,8 +9417,8 @@
   {
     "name": "expiry-discovery-behind-every-timer",
     "path": "src/acmp.c",
-    "old": "\t\tearliest(&any, &at, s->adp_armed, s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s) && !yields, s->timer_deadline);\n\t\tif (any",
-    "new": "\t\tearliest(&any, &at, s->adp_armed, due(s->adp_deadline, now(a)) ? now(a) : s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s) && !yields, s->timer_deadline);\n\t\tif (any",
+    "old": "\t\tearliest(&any, &at, s->adp_armed, s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
+    "new": "\t\tearliest(&any, &at, s->adp_armed, due(s->adp_deadline, now(a)) ? now(a) : s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
     "kills": [
       {
         "test": "AcmpExpiry.ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue",
@@ -9433,8 +9433,8 @@
   {
     "name": "expiry-discovery-before-every-timer",
     "path": "src/acmp.c",
-    "old": "\t\tearliest(&any, &at, s->adp_armed, s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s) && !yields, s->timer_deadline);\n\t\tif (any",
-    "new": "\t\tearliest(&any, &at, s->adp_armed, due(s->adp_deadline, now(a)) ? now(a) - 100000u : s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s) && !yields, s->timer_deadline);\n\t\tif (any",
+    "old": "\t\tearliest(&any, &at, s->adp_armed, s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
+    "new": "\t\tearliest(&any, &at, s->adp_armed, due(s->adp_deadline, now(a)) ? now(a) - 100000u : s->adp_deadline);\n\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);\n\t\tif (any",
     "kills": [
       {
         "test": "AcmpExpiry.ADiscoveryAndAnotherSinksTimerLeaveInTheOrderTheyFellDue",
@@ -9449,8 +9449,8 @@
   {
     "name": "expiry-choice-stops-at-sink-31",
     "path": "src/acmp.c",
-    "old": "\tuint32_t at = 0u;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n\t\tstruct acmp_sink *s = &a->sinks[k];\n\t\tif (s->interface != interface) {",
-    "new": "\tuint32_t at = 0u;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks && k < 32u; ++k) {\n\t\tstruct acmp_sink *s = &a->sinks[k];\n\t\tif (s->interface != interface) {",
+    "old": "\tuint32_t at = 0u;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks; ++k) {\n\t\tstruct acmp_sink *s = &a->sinks[k];\n",
+    "new": "\tuint32_t at = 0u;\n\tfor (unsigned k = 0; k < a->cfg.n_sinks && k < 32u; ++k) {\n\t\tstruct acmp_sink *s = &a->sinks[k];\n",
     "kills": [
       {
         "test": "AcmpExpiry.EveryConfiguredSinkIsServedInDeadlineOrderAcrossTheClockWrap",
@@ -9481,8 +9481,8 @@
   {
     "name": "owed-full-set-holds-no-first-probe",
     "path": "src/acmp.c",
-    "old": "\t\tconst bool yields = probe_due(s, now(a)) && probe_yields(a, s);",
-    "new": "\t\tconst bool yields = probe_due(s, now(a)) && (s->timer == ACMP_TIMER_NO_RESP || a->bind_waiting) && probe_yields(a, s);",
+    "old": "if (no_slot && probe_due(s, now(a))) {",
+    "new": "if (no_slot && (s->timer == ACMP_TIMER_NO_RESP || a->bind_waiting) && probe_due(s, now(a))) {",
     "kills": [
       {
         "test": "AcmpCore.A19AProbeWithoutRoomWaitsForItsSlot",
@@ -9496,46 +9496,68 @@
     ]
   },
   {
-    "name": "owed-hold-loses-its-age",
+    "name": "owed-hold-takes-a-new-number-each-time",
     "path": "src/acmp.c",
-    "old": "\t\t\ta->held_until[interface] = now(a) + 1u;",
-    "new": "\t\t\ta->held_until[interface] = now(a) + 1u;\n\t\t\ts->timer_deadline = now(a) + 1u;",
+    "old": "\t\t\ts->held_number = s->probe_held ? s->held_number : a->probes_held++;\n",
+    "new": "\t\t\ts->held_number = a->probes_held++;\n",
     "kills": [
       {
         "test": "AcmpExpiry.AHeldProbeUsesNoneOfTheCallsExpiries",
-        "needle": "X5 a held probe keeps its deadline",
+        "needle": "X5 a held probe keeps its number",
         "arm": "acmp_expiry"
       },
       {
-        "test": "AcmpExpiry.UnderAFloodOfCommandsEverySinkProbesInItsTurn",
-        "needle": "though commands leave one slot free every 6 s only",
+        "test": "AcmpExpiry.TheProbeHeldFirstTakesTheNextFreeSlotWhicheverInterfaceIsServed",
+        "needle": "X24 the numbers of the two held probes lie on both sides of the wrap",
         "arm": "acmp_expiry"
-      },
+      }
+    ]
+  },
+  {
+    "name": "owed-hold-takes-its-turn-by-deadline",
+    "path": "src/acmp.c",
+    "old": "if (s->probe_held && !no_slot && ",
+    "new": "if (false && ",
+    "kills": [
       {
-        "test": "AcmpExpiry.TheLongestWaitingProbeGetsTheNextSlotOnWhicheverInterface",
-        "needle": "X24 the later probe leaves the slot to the one that waits longer on the other interface",
+        "test": "AcmpExpiry.TheProbeHeldFirstTakesTheNextFreeSlotWhicheverInterfaceIsServed",
+        "needle": "X24 the probe held first takes the slot",
         "arm": "acmp_expiry"
-      },
+      }
+    ]
+  },
+  {
+    "name": "expiry-hold-ends-the-call",
+    "path": "src/acmp.c",
+    "old": "\tfor (unsigned n = 0u; n < ACMP_EXPIRIES_PER_CALL && longest_due(a, interface, &k); ++n) {\n",
+    "new": "\tconst uint32_t held = a->probes_held;\n\tfor (unsigned n = 0u; n < ACMP_EXPIRIES_PER_CALL && (n == 0u || a->probes_held == held) &&\n\t     longest_due(a, interface, &k); ++n) {\n",
+    "kills": [
       {
-        "test": "AcmpCore.A19AProbeWithoutRoomWaitsForItsSlot",
-        "needle": "A19 a probe the full queue cannot take is held and counted, and keeps its deadline"
+        "test": "AcmpExpiry.AHeldProbeUsesNoneOfTheCallsExpiries",
+        "needle": "X5 the timeouts behind four held probes are served in the same call",
+        "arm": "acmp_expiry"
       }
     ]
   },
   {
     "name": "owed-hold-without-an-order",
     "path": "src/acmp.c",
-    "old": "\t\tif (o->probe_held && (int32_t)(o->timer_deadline - s->timer_deadline) < 0) {",
-    "new": "\t\tif (false && o->probe_held && (int32_t)(o->timer_deadline - s->timer_deadline) < 0) {",
+    "old": "(!turn || (int32_t)(s->held_number - a->sinks[*sink].held_number) < 0)",
+    "new": "!turn",
     "kills": [
       {
-        "test": "AcmpExpiry.TheLongestWaitingProbeGetsTheNextSlotOnWhicheverInterface",
-        "needle": "X24 the later probe leaves the slot to the one that waits longer on the other interface",
+        "test": "AcmpExpiry.TheProbeHeldFirstTakesTheNextFreeSlotWhicheverInterfaceIsServed",
+        "needle": "X24 the probe held first takes the slot",
         "arm": "acmp_expiry"
       },
       {
         "test": "AcmpExpiry.UnderAFloodOfCommandsEverySinkProbesInItsTurn",
-        "needle": "though commands leave one slot free every 6 s only",
+        "needle": "slots free every 6 s only",
+        "arm": "acmp_expiry"
+      },
+      {
+        "test": "AcmpExpiry.ProbesHeldForMoreThanHalfTheClockRangeStillTakeTurns",
+        "needle": "X26 one free slot every 40 days goes to each in turn",
         "arm": "acmp_expiry"
       }
     ]
@@ -9543,17 +9565,17 @@
   {
     "name": "owed-hold-order-of-one-interface",
     "path": "src/acmp.c",
-    "old": "\t\tif (o->probe_held && (int32_t)(o->timer_deadline - s->timer_deadline) < 0) {",
-    "new": "\t\tif (o->probe_held && o->interface == s->interface && (int32_t)(o->timer_deadline - s->timer_deadline) < 0) {",
+    "old": "if (s->probe_held && !no_slot && ",
+    "new": "if (s->probe_held && !no_slot && s->interface == interface && ",
     "kills": [
       {
-        "test": "AcmpExpiry.TheLongestWaitingProbeGetsTheNextSlotOnWhicheverInterface",
-        "needle": "X24 the later probe leaves the slot to the one that waits longer on the other interface",
+        "test": "AcmpExpiry.TheProbeHeldFirstTakesTheNextFreeSlotWhicheverInterfaceIsServed",
+        "needle": "X24 the probe held first takes the slot",
         "arm": "acmp_expiry"
       },
       {
         "test": "AcmpExpiry.UnderAFloodOfCommandsEverySinkProbesInItsTurn",
-        "needle": "though commands leave one slot free every 6 s only",
+        "needle": "slots free every 6 s only",
         "arm": "acmp_expiry"
       }
     ]
@@ -9561,38 +9583,12 @@
   {
     "name": "owed-hold-order-without-the-wrap",
     "path": "src/acmp.c",
-    "old": "\t\tif (o->probe_held && (int32_t)(o->timer_deadline - s->timer_deadline) < 0) {",
-    "new": "\t\tif (o->probe_held && o->timer_deadline < s->timer_deadline) {",
+    "old": "(!turn || (int32_t)(s->held_number - a->sinks[*sink].held_number) < 0)",
+    "new": "(!turn || s->held_number < a->sinks[*sink].held_number)",
     "kills": [
       {
-        "test": "AcmpExpiry.TheLongestWaitingProbeGetsTheNextSlotOnWhicheverInterface",
-        "needle": "X24 the later probe leaves the slot to the one that waits longer on the other interface",
-        "arm": "acmp_expiry"
-      }
-    ]
-  },
-  {
-    "name": "owed-hold-order-with-two-slots-free",
-    "path": "src/acmp.c",
-    "old": "\tif (a->owed_count + 1u < ACMP_OWED_MAX) {",
-    "new": "\tif (a->owed_count + 2u < ACMP_OWED_MAX) {",
-    "kills": [
-      {
-        "test": "AcmpExpiry.WithTwoSlotsFreeNoProbeWaitsForAnOlderOne",
-        "needle": "X27 the later probe takes one of two free slots",
-        "arm": "acmp_expiry"
-      }
-    ]
-  },
-  {
-    "name": "owed-hold-age-without-a-limit",
-    "path": "src/acmp.c",
-    "old": "\t\t\tif (now(a) - s->timer_deadline > HELD_AGE_MAX_MS) {",
-    "new": "\t\t\tif (now(a) - s->timer_deadline > UINT32_MAX - 1u) {",
-    "kills": [
-      {
-        "test": "AcmpExpiry.AProbeHeldForMoreThanHalfTheClockRangeTakesTheNextFreeSlot",
-        "needle": "X26 the retry waits for a slot",
+        "test": "AcmpExpiry.TheProbeHeldFirstTakesTheNextFreeSlotWhicheverInterfaceIsServed",
+        "needle": "X24 the probe held first takes the slot",
         "arm": "acmp_expiry"
       }
     ]
@@ -9600,8 +9596,8 @@
   {
     "name": "owed-hold-asks-at-once",
     "path": "src/acmp.c",
-    "old": "\t\t\t\tearliest(&any, &at, sm_running(s), s->probe_held ? a->held_until[i] : s->timer_deadline);",
-    "new": "\t\t\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);",
+    "old": "\t\t\t\tearliest(&any, &at, sm_running(s), s->timer_deadline);",
+    "new": "\t\t\t\tearliest(&any, &at, sm_running(s), s->timer_deadline - (s->probe_held ? 1u : 0u));",
     "kills": [
       {
         "test": "AcmpExpiry.AHeldProbeUsesNoneOfTheCallsExpiries",
@@ -9615,23 +9611,10 @@
     ]
   },
   {
-    "name": "owed-hold-asks-for-interface-0-only",
-    "path": "src/acmp.c",
-    "old": "\t\t\ta->held_until[interface] = now(a) + 1u;",
-    "new": "\t\t\ta->held_until[0] = now(a) + 1u;",
-    "kills": [
-      {
-        "test": "AcmpExpiry.TheLongestWaitingProbeGetsTheNextSlotOnWhicheverInterface",
-        "needle": "X24 the port is asked again 1 ms on, on each interface",
-        "arm": "acmp_expiry"
-      }
-    ]
-  },
-  {
     "name": "owed-hold-counted-at-each-call",
     "path": "src/acmp.c",
-    "old": "\t\t\ta->probes_held += s->probe_held ? 0u : 1u;\n",
-    "new": "\t\t\ta->probes_held++;\n",
+    "old": "\t\t\ts->held_number = s->probe_held ? s->held_number : a->probes_held++;\n",
+    "new": "\t\t\ts->held_number = s->probe_held ? s->held_number : a->probes_held;\n\t\t\ta->probes_held++;\n",
     "kills": [
       {
         "test": "AcmpExpiry.AHeldProbeUsesNoneOfTheCallsExpiries",
