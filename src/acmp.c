@@ -79,6 +79,7 @@ _Static_assert(ACMP_MAX_SINKS <= UINT8_MAX, "the owed probe_of names one plus th
 #define BIND_STARTED 0x02u
 #define BIND_STREAMING_WAIT 0x04u
 #define OWED_BY_BIND 2u                                         // Milan v1.2 5.5.3.5.3
+#define HELD_AGE_MAX_MS (UINT32_C(1) << 30)
 
 
 struct pdu {
@@ -508,7 +509,7 @@ static void rearm(struct acmp *a)
 		for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
 			const struct acmp_sink *s = &a->sinks[k];
 			if (s->interface == i) {
-				earliest(&any, &at, sm_running(s), s->timer_deadline);
+				earliest(&any, &at, sm_running(s), s->probe_held ? a->held_until[i] : s->timer_deadline);
 				earliest(&any, &at, s->adp_armed, s->adp_deadline);
 			}
 		}
@@ -879,22 +880,33 @@ static void probe(struct acmp *a, unsigned k)
 
 // REQ: ACMP-12, ACMP-09, ACMP-15
 // Milan v1.2 5.5.3.5.3; Milan v1.2 Table 5.26
-static bool probe_yields(const struct acmp *a)
+static bool probe_yields(const struct acmp *a, const struct acmp_sink *s)
 {
-	return a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;
+	if (a->bind_waiting || a->owed_count >= ACMP_OWED_MAX) {
+		return true;
+	}
+	if (a->owed_count + 1u < ACMP_OWED_MAX) {
+		return false;
+	}
+	for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
+		const struct acmp_sink *o = &a->sinks[k];
+		if (o->probe_held && (int32_t)(o->timer_deadline - s->timer_deadline) < 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool probe_due(const struct acmp_sink *s, uint32_t at)
+{
+	return sm_running(s) && due(s->timer_deadline, at) &&
+	       (s->timer == ACMP_TIMER_DELAY || (s->timer == ACMP_TIMER_NO_RESP && s->state == ACMP_PRB_W_RESP));
 }
 
 static void sm_expired(struct acmp *a, unsigned k)
 {
 	struct acmp_sink *s = &a->sinks[k];
 	enum acmp_timer kind = s->timer;
-	bool probes = kind == ACMP_TIMER_DELAY || (kind == ACMP_TIMER_NO_RESP && s->state == ACMP_PRB_W_RESP);
-	if (probes && probe_yields(a)) {
-		s->timer_deadline = now(a) + 1u;
-		s->probe_held = true;
-		a->probes_held++;
-		return;
-	}
 	sm_stop(s);
 	if (kind == ACMP_TIMER_DELAY) {                         // Milan v1.2 5.5.3.5.10
 		probe(a, k);
@@ -1272,14 +1284,23 @@ static bool longest_due(struct acmp *a, unsigned interface, unsigned *sink)
 	bool any = false;
 	uint32_t at = 0u;
 	for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
-		const struct acmp_sink *s = &a->sinks[k];
+		struct acmp_sink *s = &a->sinks[k];
 		if (s->interface != interface) {
 			continue;
 		}
 		const bool had = any;
 		const uint32_t was = at;
+		const bool yields = probe_due(s, now(a)) && probe_yields(a, s);
+		if (yields) {
+			a->probes_held += s->probe_held ? 0u : 1u;
+			s->probe_held = true;
+			if (now(a) - s->timer_deadline > HELD_AGE_MAX_MS) {
+				s->timer_deadline = now(a) - HELD_AGE_MAX_MS;
+			}
+			a->held_until[interface] = now(a) + 1u;
+		}
 		earliest(&any, &at, s->adp_armed, s->adp_deadline);
-		earliest(&any, &at, sm_running(s), s->timer_deadline);
+		earliest(&any, &at, sm_running(s) && !yields, s->timer_deadline);
 		if (any != had || at != was) {
 			*sink = k;
 		}

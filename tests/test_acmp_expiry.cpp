@@ -127,6 +127,19 @@ class AcmpExpiry : public ::testing::Test {
         fk.clear();
         acmp_timer_expired(&a, interface);
     }
+    void fill() {
+        fk.room = false;
+        while (a.owed_count < ACMP_OWED_MAX) {
+            ASSERT_TRUE(command(spec::MSG_GET_RX_STATE_COMMAND, 0));
+        }
+    }
+    void free_slot() {
+        const unsigned before = a.owed_count;
+        fk.room = true;
+        static_cast<void>(acmp_poll(&a));
+        fk.room = false;
+        ASSERT_EQ(a.owed_count, before - 1u);
+    }
     unsigned probed(unsigned n) const { return read(fk.sent[n].bytes.data()).listener_uid; }
 
     acmp a{};
@@ -237,7 +250,7 @@ TEST_F(AcmpExpiry, ASecondExpiryOfTheSameSinkCounts) {
 }
 
 // REQ: ACMP-15, ACMP-12
-TEST_F(AcmpExpiry, HeldProbesCountAndNeverShutOutATimeout) {
+TEST_F(AcmpExpiry, AHeldProbeUsesNoneOfTheCallsExpiries) {
     bind(7);
     fk.now += spec::TMR_NO_RESP_MS;
     call();
@@ -246,19 +259,21 @@ TEST_F(AcmpExpiry, HeldProbesCountAndNeverShutOutATimeout) {
     for (unsigned k = 0; k < 4u; ++k) {
         bind(k);
     }
+    const std::uint32_t since = a.sinks[0].timer_deadline;
     a.bind_waiting = true;
     fk.now += spec::TMR_NO_RESP_MS + 5u;
-    unsigned calls = 0;
-    for (; calls < 20u && a.sinks[7].state == ACMP_PRB_W_RESP2; ++calls, fk.now += 2u) {
-        const std::uint32_t held = a.probes_held;
-        const unsigned due = 4u + 1u;
+    call();
+    EXPECT_TRUE(fk.sent.empty()) << "X5 a held probe does not leave while a BIND_RX waits";
+    EXPECT_EQ(a.sinks[7].state, ACMP_PRB_W_RETRY) << "X5 the timeout behind four held probes is served in the same call";
+    for (unsigned calls = 0; calls < 3u; ++calls) {
+        for (unsigned k = 0; k < 4u; ++k) {
+            EXPECT_TRUE(a.sinks[k].probe_held && a.sinks[k].timer_deadline == since) << "X5 a held probe keeps its deadline";
+        }
+        EXPECT_EQ(a.probes_held, 4u) << "X5 each held probe counts once, however often it is passed over";
+        EXPECT_TRUE(fk.armed[0] && fk.at[0] == fk.now + 1u) << "X5 the port is asked again 1 ms on, not at once";
+        ++fk.now;
         call();
-        EXPECT_TRUE(calls != 0u || a.probes_held - held == std::min(served_of(due), 4u))
-            << "X5 a probe that is held again counts as an expiry served";
-        EXPECT_TRUE(fk.sent.empty()) << "X5 a held probe does not leave while a BIND_RX waits";
     }
-    EXPECT_TRUE(a.sinks[7].state == ACMP_PRB_W_RETRY && calls == due_calls(5u))
-        << "X5 the timeout behind four held probes is served after them, not shut out";
 }
 
 // REQ: ACMP-15, ACMP-12
@@ -579,7 +594,9 @@ TEST_F(AcmpExpiry, ARetryDueBehindTheLastFreeSlotLeavesOnceAndItsSinkSettles) {
     for (const bool two_interfaces : {true, false}) {
         for (const std::uint32_t start : {1000u, 0u - spec::TMR_NO_RESP_MS - 2u}) {
             SetUp();
+            cfg.n_interfaces = two_interfaces ? 2u : 1u;
             cfg.sink_interface[kLate] = two_interfaces ? 1u : 0u;
+            cfg.sink_interface[kOther] = cfg.sink_interface[kLate];
             ASSERT_TRUE(acmp_init(&a, &cfg, &kPorts, &kEnv));
             fk.now = start;
             for (unsigned k = 0; k < kLate; ++k) {
@@ -618,6 +635,130 @@ TEST_F(AcmpExpiry, ARetryDueBehindTheLastFreeSlotLeavesOnceAndItsSinkSettles) {
                 << "X23 the answer to that late retry settles its sink";
         }
     }
+}
+
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, TheLongestWaitingProbeGetsTheNextSlotOnWhicheverInterface) {
+    for (const unsigned older : {0u, 1u}) {
+        for (const bool both_held : {true, false}) {
+            SetUp();
+            const std::array<unsigned, 2> sink{0u, kOther};
+            fk.now = 0u - spec::TMR_NO_RESP_MS - 1u;
+            bind(sink[older]);
+            fk.now += 2u;
+            bind(sink[1u - older]);
+            ASSERT_TRUE(a.sinks[sink[older]].timer_deadline > a.sinks[sink[1u - older]].timer_deadline)
+                << "X24 the clock wraps between the two deadlines";
+            fk.now += spec::TMR_NO_RESP_MS - (both_held ? 0u : 1u);
+            fill();
+            call(older);
+            EXPECT_EQ(fk.at[older], fk.now + 1u) << "X24 the port is asked again 1 ms on";
+            call(1u - older);
+            EXPECT_EQ(fk.at[1u - older], fk.now + 1u) << "X24 the port is asked again 1 ms on, on each interface";
+            ASSERT_TRUE(a.sinks[sink[older]].probe_held && a.sinks[sink[1u - older]].probe_held == both_held);
+            ++fk.now;
+            for (const unsigned served : {older, 1u - older}) {
+                free_slot();
+                if (served == older) {
+                    call(1u - older);
+                    EXPECT_TRUE(a.owed_count == ACMP_OWED_MAX - 1u && a.sinks[sink[1u - older]].probe_held)
+                        << "X24 the later probe leaves the slot to the one that waits longer on the other interface";
+                }
+                call(served);
+                EXPECT_TRUE(a.owed_count == ACMP_OWED_MAX && !a.sinks[sink[served]].probe_held)
+                    << "X24 the longest waiting probe takes the slot";
+                ++fk.now;
+            }
+        }
+    }
+}
+
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, WithTwoSlotsFreeNoProbeWaitsForAnOlderOne) {
+    bind(kOther);
+    ++fk.now;
+    bind(0);
+    fk.now += spec::TMR_NO_RESP_MS;
+    fill();
+    call();
+    call(1u);
+    ASSERT_TRUE(a.sinks[0].probe_held && a.sinks[kOther].probe_held);
+    ++fk.now;
+    free_slot();
+    free_slot();
+    call();
+    EXPECT_TRUE(!a.sinks[0].probe_held && a.owed_count == ACMP_OWED_MAX - 1u)
+        << "X27 the later probe takes one of two free slots";
+    call(1u);
+    EXPECT_TRUE(!a.sinks[kOther].probe_held && a.owed_count == ACMP_OWED_MAX) << "X27 the older one still finds the other";
+}
+
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, UnderAFloodOfCommandsEverySinkProbesInItsTurn) {
+    constexpr std::uint32_t kGapMs = 6000u;
+    for (const unsigned sinks : {2u, 7u, 16u}) {
+        for (const unsigned interfaces : {1u, 2u}) {
+            SetUp();
+            cfg.n_interfaces = interfaces;
+            cfg.n_sinks = sinks;
+            for (unsigned k = 0; k < sinks; ++k) {
+                cfg.sink_interface[k] = static_cast<std::uint8_t>(k % interfaces);
+            }
+            ASSERT_TRUE(acmp_init(&a, &cfg, &kPorts, &kEnv));
+            for (unsigned k = 0; k < sinks; ++k) {
+                bind(k);
+            }
+            const std::uint32_t start = fk.now;
+            std::vector<unsigned> probes(sinks);
+            Adp here;
+            here.valid_time = 31u;
+            for (std::uint32_t t = 0; t < 3u * sinks * kGapMs; ++t) {
+                fk.now = start + t;
+                fk.clear();
+                fk.room = t < 100u || t >= spec::TMR_NO_RESP_MS;
+                static_cast<void>(acmp_poll(&a));
+                if (t % 5000u == 0u) {
+                    ++here.index;
+                    auto f = adpdu(here);
+                    for (unsigned i = 0; i < interfaces; ++i) {
+                        acmp_adp_rx(&a, i, f.data(), f.size());
+                    }
+                }
+                if (t >= 100u && t % kGapMs != 0u) {
+                    static_cast<void>(command(spec::MSG_GET_RX_STATE_COMMAND, 0));
+                }
+                for (unsigned i = 0; i < interfaces; ++i) {
+                    if (fk.armed[i] && static_cast<std::int32_t>(fk.now - fk.at[i]) >= 0) {
+                        acmp_timer_expired(&a, i);
+                    }
+                }
+                for (const Sent& s : fk.sent) {
+                    const Pdu p = read(s.bytes.data());
+                    probes[p.listener_uid] += t > spec::TMR_NO_RESP_MS && p.msg == spec::MSG_PROBE_TX_COMMAND ? 1u : 0u;
+                }
+            }
+            const auto [least, most] = std::minmax_element(probes.begin(), probes.end());
+            EXPECT_TRUE(*least != 0u && *most - *least <= 1u)
+                << "X25 " << sinks << " sinks on " << interfaces << " interfaces: " << *least << " to " << *most
+                << " probes, though commands leave one slot free every 6 s only";
+        }
+    }
+}
+
+// REQ: ACMP-15, ACMP-12
+TEST_F(AcmpExpiry, AProbeHeldForMoreThanHalfTheClockRangeTakesTheNextFreeSlot) {
+    bind(0);
+    fk.now += spec::TMR_NO_RESP_MS;
+    fill();
+    for (unsigned n = 0; n < 12u; ++n) {
+        call();
+        ASSERT_TRUE(a.sinks[0].probe_held && fk.at[0] == fk.now + 1u) << "X26 the retry waits for a slot";
+        fk.now += UINT32_C(1) << 28;
+    }
+    free_slot();
+    call();
+    EXPECT_TRUE(a.sinks[0].state == ACMP_PRB_W_RESP2 && !a.sinks[0].probe_held && a.owed_count == ACMP_OWED_MAX)
+        << "X26 a probe that waited 37 days takes the next free slot";
 }
 
 // REQ: ACMP-15, ACMP-06
