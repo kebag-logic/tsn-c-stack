@@ -354,7 +354,7 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 ### ACMP expiries in one call
 
 [ACMP-15](REQUIREMENTS.md#acmp-expiries-in-one-call) limits what one `acmp_timer_expired` call serves to `ACMP_EXPIRIES_PER_CALL` due timers, 2 by default. A build may define another whole number of at least 1.
-The limit is per call. Held probes of any interface can take places in it; every other timer served belongs to the interface of the call. A dispatch pass that calls it for each of n interfaces serves up to n times as many.
+The limit is per call. While a slot is free, a held probe of any interface can take a place in it, or the due discovery of its sink in its stead; every other timer served belongs to the interface of the call. A dispatch pass that calls it for each of n interfaces serves up to n times as many.
 The sink with the longest overdue timer is served first, the lowest sink index on a tie; only a [held probe](#acmp-owed-bound) that finds a slot free goes before it, also one of another interface. At that sink a due discovery ends before its connection timer is served, so no probe goes to a talker that has just aged.
 Every expiry served counts one: an aged discovery, a probe that leaves or is owed, and a second expiry of the same sink in the call. A probe that is only held counts none, so held probes keep no other timer waiting.
 The timers left keep their state and deadlines. The port gets the oldest of them again through `ports->timer`, and that deadline is then due: now or past.
