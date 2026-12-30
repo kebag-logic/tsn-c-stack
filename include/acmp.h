@@ -162,6 +162,10 @@ extern "C" {
 #endif
 #define ACMP_MAX_INTERFACES 4u
 #define ACMP_OWED_MAX 8u
+// REQ: ACMP-15
+#ifndef ACMP_EXPIRIES_PER_CALL
+#define ACMP_EXPIRIES_PER_CALL 2u
+#endif
 #define ACMP_RELEASE_WORDS ((ACMP_MAX_SINKS + 31u) / 32u)
 // REQ: ACMP-13
 #define ACMP_DIRTY_WORDS ((ACMP_MAX_SINKS + 31u) / 32u)
@@ -393,6 +397,7 @@ struct acmp_sink {
 	uint64_t published_stream;
 
 	uint8_t change_owed;
+	uint32_t held_number;
 	struct acmp_sink_view reported;
 	uint8_t saved[ACMP_BINDING_BYTES];
 };
@@ -445,7 +450,6 @@ struct acmp {
 	uint32_t impossible;                    // Milan v1.2 Table 5.30; Milan v1.2 Table 5.54
 	// REQ: ACMP-12
 	uint32_t busy_declined;
-	uint32_t probes_lost;
 	uint32_t probes_held;
 	uint32_t deferred_sends;
 	uint32_t reentries;

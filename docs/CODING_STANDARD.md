@@ -82,6 +82,7 @@ Each default immediately follows its matching `#ifndef`.
 | `ADP_TEST_COVERAGE` | Coverage dump call enabled and disabled. |
 | `ACMP_MAX_SINKS` | Caller definition and header default, both 16. |
 | `ACMP_MAX_SOURCES` | Caller definition and header default, both 16. |
+| `ACMP_EXPIRIES_PER_CALL` | Caller definition and header default, both 2. |
 
 The [conditional gate](../scripts/check_conditionals.py) compiles every combination
 used by each file. Every non-guard region must compile both sides, including

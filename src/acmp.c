@@ -37,6 +37,9 @@
 
 _Static_assert(sizeof ((struct acmp_owed *)0)->release * 8u >= ACMP_MAX_SINKS,
 	       "the owed release mask holds a bit for every sink");
+_Static_assert(_Generic((ACMP_EXPIRIES_PER_CALL), float: 0, double: 0, long double: 0,
+			default: (ACMP_EXPIRIES_PER_CALL) > 0),
+	       "a call serves a whole number of due timers, at least one");
 _Static_assert(ACMP_MAX_SINKS <= UINT8_MAX, "the owed probe_of names one plus the index of every sink");
 
 #ifdef CTRL_REENTRY_ASSERT
@@ -379,7 +382,7 @@ static struct pdu echo(const struct pdu *cmd, uint8_t status)
 
 
 
-enum sent { SENT, OWED, LOST };
+enum sent { SENT, OWED };
 
 
 
@@ -393,9 +396,9 @@ static enum sent transmit(struct acmp *a, unsigned interface, const uint8_t *fra
 	if (a->owed_count == 0u && p_send(a, interface, frame)) {
 		return SENT;
 	}
-	if (a->owed_count >= ACMP_OWED_MAX) {
-		return LOST;
-	}
+#ifndef NDEBUG
+	assert(a->owed_count < ACMP_OWED_MAX && "each frame to owe has a free slot");
+#endif
 	struct acmp_owed *o = &a->owed[(a->owed_head + a->owed_count) % ACMP_OWED_MAX];
 	o->interface = (uint8_t)interface;
 	o->probe_of = (uint8_t)probe_of;
@@ -839,12 +842,9 @@ static void send_probe(struct acmp *a, unsigned k)
 	enum sent sent = transmit(a, s->interface, frame, 0u, k + 1u);
 	if (sent == SENT) {
 		no_resp_from_send(a, s);
-	} else if (sent == OWED) {
+	} else {
 		s->timer = ACMP_TIMER_NO_RESP;
 		s->timer_held = true;
-	} else {
-		sm_timer(a, s, ACMP_TIMER_NO_RESP, ACMP_TMR_NO_RESP_MS);
-		a->probes_lost++;
 	}
 }
 
@@ -877,35 +877,16 @@ static void probe(struct acmp *a, unsigned k)
 	send_probe(a, k);
 }
 
-// REQ: ACMP-12, ACMP-09
-// Milan v1.2 5.5.3.5.3; Milan v1.2 Table 5.26
-static bool probe_yields(const struct acmp *a)
+static bool probe_due(const struct acmp_sink *s, uint32_t at)
 {
-	if (a->bind_waiting) {
-		return true;
-	}
-	if (a->owed_count < ACMP_OWED_MAX) {
-		return false;
-	}
-	for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
-		if (a->sinks[k].probe_held) {
-			return true;
-		}
-	}
-	return false;
+	return sm_running(s) && due(s->timer_deadline, at) &&
+	       (s->timer == ACMP_TIMER_DELAY || (s->timer == ACMP_TIMER_NO_RESP && s->state == ACMP_PRB_W_RESP));
 }
 
 static void sm_expired(struct acmp *a, unsigned k)
 {
 	struct acmp_sink *s = &a->sinks[k];
 	enum acmp_timer kind = s->timer;
-	bool probes = kind == ACMP_TIMER_DELAY || (kind == ACMP_TIMER_NO_RESP && s->state == ACMP_PRB_W_RESP);
-	if (probes && probe_yields(a)) {
-		s->timer_deadline = now(a) + 1u;
-		s->probe_held = true;
-		a->probes_held++;
-		return;
-	}
 	sm_stop(s);
 	if (kind == ACMP_TIMER_DELAY) {                         // Milan v1.2 5.5.3.5.10
 		probe(a, k);
@@ -1277,6 +1258,40 @@ void acmp_adp_rx(struct acmp *a, unsigned interface, const uint8_t *frame, size_
 
 
 
+// REQ: ACMP-12, ACMP-09, ACMP-15
+// Milan v1.2 5.5.3.5.3; Milan v1.2 Table 5.26
+static bool longest_due(struct acmp *a, unsigned interface, unsigned *sink)
+{
+	const bool no_slot = a->bind_waiting || a->owed_count >= ACMP_OWED_MAX;
+	bool turn = false;
+	bool any = false;
+	uint32_t at = 0u;
+	for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
+		struct acmp_sink *s = &a->sinks[k];
+		if (s->probe_held && !no_slot && (!turn || (int32_t)(s->held_number - a->sinks[*sink].held_number) < 0)) {
+			turn = true;
+			*sink = k;
+		}
+		if (turn || s->interface != interface) {
+			continue;
+		}
+		if (no_slot && probe_due(s, now(a))) {
+			s->held_number = s->probe_held ? s->held_number : a->probes_held++;
+			s->probe_held = true;
+			s->timer_deadline = now(a) + 1u;
+		}
+		const bool had = any;
+		const uint32_t was = at;
+		earliest(&any, &at, s->adp_armed, s->adp_deadline);
+		earliest(&any, &at, sm_running(s), s->timer_deadline);
+		if (any != had || at != was) {
+			*sink = k;
+		}
+	}
+	return turn || (any && due(at, now(a)));
+}
+
+// REQ: ACMP-15
 void acmp_timer_expired(struct acmp *a, unsigned interface)
 {
 	if (!enter(a)) {
@@ -1288,18 +1303,14 @@ void acmp_timer_expired(struct acmp *a, unsigned interface)
 	}
 	a->timer_armed[interface] = false;
 	a->dirty_if |= 1u << interface;
-	for (unsigned k = 0; k < a->cfg.n_sinks; ++k) {
+	unsigned k = 0u;
+	for (unsigned n = 0u; n < ACMP_EXPIRIES_PER_CALL && longest_due(a, interface, &k); ++n) {
 		struct acmp_sink *s = &a->sinks[k];
-		if (s->interface != interface) {
-			continue;
-		}
+		mark(a, k);
 		if (s->adp_armed && due(s->adp_deadline, now(a))) {      // Milan v1.2 5.6.4.5.4
-			mark(a, k);
 			s->adp_armed = false;
 			tk_departed(s);
-		}
-		while (sm_running(s) && due(s->timer_deadline, now(a))) {
-			mark(a, k);
+		} else {
 			sm_expired(a, k);
 		}
 	}

@@ -35,6 +35,18 @@ Build, memory and testing policies are local decisions. They have source links r
 | MAAP-03 | Resolve full-width range conflicts and priority. Defend the exact intersection. | [IEEE 1722-2016 B.3, Table B.7](https://standards.ieee.org/ieee/1722/5979/); [Milan v1.2 4.3.5.1](https://avnu.org/resource/milan-specification/) |
 | MAAP-04 | Withdraw on loss and publish allocation only after accepted ANNOUNCE. Bound pending work. | [IEEE 1722-2016 B.3, Table B.7](https://standards.ieee.org/ieee/1722/5979/); [Local transport contract](PORTING.md) |
 
+## ACMP expiries in one call
+
+ACMP-15 originates from [issue #61](https://github.com/kebag-logic/tsn-c-stack/issues/61).
+A call of `acmp_timer_expired` serves a fixed number of due timers, so its actions, a probe or a change of state, do not grow with the sinks that fall due together. It still scans every sink to choose each timer.
+The timers left keep their deadlines, and the port gets the oldest of them again, past or not.
+The [port contract](PORTING.md#acmp-expiries-in-one-call) gives the order, the count and what a port must do with a past deadline.
+Both Linux and bare-metal RV32 are required.
+
+| ID | Required behavior | Clause |
+|---|---|---|
+| ACMP-15 | In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. Pass over a due probe that finds no owed slot left for it, whichever interface took them, and count no expiry for it: it takes a number, its sink's timeouts wait with it, and the port is asked again 1 ms later. While a slot is free, serve the held probes of every interface before any other timer, the lowest number first. Holding generates no new timeout, and the last status remains visible. | [Local expiry contract](PORTING.md#acmp-expiries-in-one-call); [Milan v1.2 5.5.3.5 and 5.6.4.5.4](https://avnu.org/resource/milan-specification/) |
+
 ## ACMP binding saved before its response
 
 ACMP-14 originates from [ti-sitara-am65x-bsp issue 63](https://github.com/kebag-logic/ti-sitara-am65x-bsp/issues/63).
@@ -70,7 +82,7 @@ ACMP-12 originates from [issue #26](https://github.com/kebag-logic/tsn-c-stack/i
 The core owes at most `ACMP_OWED_MAX` frames. A command it cannot owe is declined to the port
 unchanged and is served when the port delivers it again after room returns, with its specified response.
 A BIND_RX waits for two free owed slots, so its response and the first PROBE_TX of its binding are both owed and no probe is lost.
-While it waits with one slot free, timer probes of any sink are held, never lost, so they cannot delay it; no other expiry is held.
+While it waits with one slot free, or every slot is owed, timer probes of any sink are held, never lost, so they cannot delay it; no other expiry is held.
 A command kept behind others leaves one pass later for each frame they owe; the port contract gives the whole bound and the egress-hold budget.
 The [port contract](PORTING.md#acmp-owed-bound) defines the decline, the redelivery order and the readiness query.
 Authority: [IEEE 1722.1-2021 8.2.4 and 8.2.5, Tables 8-1 and 8-3](https://standards.ieee.org/ieee/1722.1/6670/)
@@ -79,7 +91,7 @@ Both Linux and bare-metal RV32 are required.
 
 | ID | Required behavior | Clause |
 |---|---|---|
-| ACMP-12 | Answer every received command: with all `ACMP_OWED_MAX` frames owed, decline each command addressed to this entity, and each BIND_RX while fewer than two owed slots are free, to the caller before any state change or port call, and serve it when delivered again; while a BIND_RX declined with one slot free waits for the next accepted owed frame, hold each timer probe, and no other expiry, instead of owing it, and never lose a held probe; take every other frame. | [IEEE 1722.1-2021 8.2.4 and 8.2.5, Tables 8-1 and 8-3](https://standards.ieee.org/ieee/1722.1/6670/); [Milan v1.2 5.5.2.3, 5.5.3.5 and 5.5.4, Table 5.26](https://avnu.org/resource/milan-specification/); [Local decline and redelivery contract](PORTING.md#acmp-owed-bound) |
+| ACMP-12 | Answer every received command: with all `ACMP_OWED_MAX` frames owed, decline each command addressed to this entity, and each BIND_RX while fewer than two owed slots are free, to the caller before any state change or port call, and serve it when delivered again; while every slot is owed, or a BIND_RX declined with one slot free waits for the next accepted owed frame, hold each timer probe, and no other expiry, instead of owing it, and never lose a held probe; take every other frame. | [IEEE 1722.1-2021 8.2.4 and 8.2.5, Tables 8-1 and 8-3](https://standards.ieee.org/ieee/1722.1/6670/); [Milan v1.2 5.5.2.3, 5.5.3.5 and 5.5.4, Table 5.26](https://avnu.org/resource/milan-specification/); [Local decline and redelivery contract](PORTING.md#acmp-owed-bound) |
 
 ## ACMP DA freshness
 

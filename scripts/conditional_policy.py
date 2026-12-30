@@ -4,7 +4,7 @@ from compiler_tokens import directives
 
 MACROS = {'__cplusplus': None, 'NDEBUG': '1', 'CTRL_REENTRY_ASSERT': '1',
           'ADP_TEST_RELEASE': '1', 'ADP_TEST_COVERAGE': '1',
-          'ACMP_MAX_SINKS': '16u', 'ACMP_MAX_SOURCES': '16u'}
+          'ACMP_MAX_SINKS': '16u', 'ACMP_MAX_SOURCES': '16u', 'ACMP_EXPIRIES_PER_CALL': '2u'}
 GUARDS = {'include/adp.h': 'ADP_H', 'include/acmp.h': 'ACMP_H',
           'include/maap.h': 'CTRL_MAAP_H', 'include/wire.h': 'CTRL_WIRE_H',
           'tests/acmp_fake.hpp': 'ACMP_FAKE_HPP', 'examples/adp_port.h': 'EXAMPLE_ADP_PORT_H',
@@ -71,7 +71,7 @@ def inspect(tokens, path=None, fragment=False):
                            and stack[-1]['start'][1][1] == 'ifndef'
                            and stack[-1]['else'] is None
                            and at == stack[-1]['start'][0][4] + 1
-                           and (stack[-1]['guard'] or macro in ('ACMP_MAX_SINKS', 'ACMP_MAX_SOURCES')))
+                           and (stack[-1]['guard'] or macro in ('ACMP_MAX_SINKS', 'ACMP_MAX_SOURCES', 'ACMP_EXPIRIES_PER_CALL')))
                 if not default:
                     errors.append(f'line {at}: conditional macro {macro} cannot be redefined or undefined')
         elif op not in DIRECTIVES:

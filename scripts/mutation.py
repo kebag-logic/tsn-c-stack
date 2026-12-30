@@ -23,11 +23,12 @@ SOURCES = {"entity": "test_entity.cpp", "port": "test_port.cpp", "adp": "test_ad
            "adp_debug": "test_adp_reentry.cpp", "adp_release": "test_adp_reentry.cpp", "maap_debug": "test_maap_debug.cpp",
            "acmp_debug": "test_acmp_debug.cpp",
            "acmp_wide": "test_acmp_wide.cpp", "acmp_walk": "test_acmp_walk.cpp",
-           "acmp_saved": "test_acmp_saved.cpp"}
+           "acmp_saved": "test_acmp_saved.cpp", "acmp_expiry": "test_acmp_expiry.cpp"}
 # The 33-sink arms build their core and their test with the CMake target's definition and sanitizers: the wide
 # arm's (#31) and the changed-sink walk arm's (#32), on the same target.
 WIDE = ["-DACMP_MAX_SINKS=33u", "-fsanitize=shift,undefined", "-fno-sanitize-recover=shift,undefined"]
-SINKS = {"acmp_wide": WIDE, "acmp_walk": WIDE, "acmp_debug": ["-DACMP_MAX_SINKS=33u"], "acmp_saved": ["-DACMP_MAX_SINKS=65u"]}
+SINKS = {"acmp_wide": WIDE, "acmp_walk": WIDE, "acmp_debug": ["-DACMP_MAX_SINKS=33u"], "acmp_saved": ["-DACMP_MAX_SINKS=65u"],
+         "acmp_expiry": ["-DACMP_MAX_SINKS=65u"]}
 HEADER_SLOTS = threading.Semaphore(3)
 MESSAGE_MARKERS = ('TSN_MESSAGE_BEGIN_' + secrets.token_hex(16),
                    'TSN_MESSAGE_END_' + secrets.token_hex(16))
