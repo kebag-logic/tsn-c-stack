@@ -1760,7 +1760,7 @@
       },
       {
         "test": "AcmpExpiry.AnotherInterfacesTimersAreNeitherServedNorCounted",
-        "needle": "X6 the other interface's older timer takes no place in the call",
+        "needle": "X6 the other interface's older timer, not held, takes no place in the call",
         "arm": "acmp_expiry"
       }
     ],
@@ -9364,6 +9364,22 @@
     ],
     "original_tests": [
       "AcmpExpiry.ASinksDiscoveryEndsBeforeItsOlderProbe"
+    ]
+  },
+  {
+    "name": "expiry-discovery-of-the-calls-interface-only",
+    "path": "src/acmp.c",
+    "old": "\t\tif (s->adp_armed && due(s->adp_deadline, now(a))) {",
+    "new": "\t\tif (s->interface == interface && s->adp_armed && due(s->adp_deadline, now(a))) {",
+    "kills": [
+      {
+        "test": "AcmpExpiry.AHeldProbeWhoseTalkerAgedDoesNotLeaveInTheOtherInterfacesCall",
+        "needle": "X17 no probe is made for a talker that aged while its probe was held",
+        "arm": "acmp_expiry"
+      }
+    ],
+    "original_tests": [
+      "AcmpExpiry.AHeldProbeWhoseTalkerAgedDoesNotLeaveInTheOtherInterfacesCall"
     ]
   },
   {

@@ -241,7 +241,7 @@
   },
   {
     "id": "ACMP-15",
-    "text": "In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers of that interface, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. Pass over a due probe that finds no owed slot left for it, whichever interface took them, and count no expiry for it: it takes a number, its sink's timeouts wait with it, and the port is asked again 1 ms later. While a slot is free, serve the held probes of every interface before any other timer, the lowest number first. Holding generates no new timeout, and the last status remains visible.",
+    "text": "In one `acmp_timer_expired` call serve at most `ACMP_EXPIRIES_PER_CALL` due timers, held probes of any interface and other timers of that interface only, the sink with the longest overdue timer first, and at that sink a due discovery before its connection timer; leave every other due timer with its state and deadline and give the port the oldest deadline left, so that the following calls serve the rest, at most `ACMP_EXPIRIES_PER_CALL` in each. Pass over a due probe that finds no owed slot left for it, whichever interface took them, and count no expiry for it: it takes a number, its sink's timeouts wait with it, and the port is asked again 1 ms later. While a slot is free, serve the held probes of every interface before any other timer, the lowest number first. Holding generates no new timeout, and the last status remains visible.",
     "clauses": [
       {
         "text": "Local expiry contract",

@@ -327,7 +327,7 @@ CRITICAL = {
                           'a hold of at most 193 - 2 * Q ms meets every timeout'),
     },
     'ACMP expiries in one call': {
-        'ACMP_EXPIRIES_PER_CALL': ('A build may define another whole number of at least 1', 'The limit is per interface',
+        'ACMP_EXPIRIES_PER_CALL': ('A build may define another whole number of at least 1', 'The limit is per call',
                                    'The sink with the longest overdue timer is served first',
                                    'a due discovery ends before its connection timer is served',
                                    'Every expiry served counts one', 'The timers left keep their state and deadlines',
