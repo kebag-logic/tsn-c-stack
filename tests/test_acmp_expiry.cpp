@@ -116,12 +116,12 @@ class AcmpExpiry : public ::testing::Test {
         p.vlan = 2u;
         rx(p, s.interface);
     }
-    void available(std::uint64_t talker = kTkA, std::uint8_t valid_time = 1u) {
+    void available(std::uint64_t talker = kTkA, std::uint8_t valid_time = 1u, unsigned interface = 0) {
         Adp d;
         d.entity = talker;
         d.valid_time = valid_time;
         auto f = adpdu(d);
-        acmp_adp_rx(&a, 0, f.data(), f.size());
+        acmp_adp_rx(&a, interface, f.data(), f.size());
     }
     void call(unsigned interface = 0) {
         fk.clear();
@@ -498,7 +498,7 @@ TEST_F(AcmpExpiry, AnotherInterfacesTimersAreNeitherServedNorCounted) {
     const std::uint32_t other = a.sinks[kOther].timer_deadline;
     call();
     EXPECT_TRUE(fk.sent.size() == served_of(kSinks) && probed(0) == 0u)
-        << "X6 the other interface's older timer takes no place in the call";
+        << "X6 the other interface's older timer, not held, takes no place in the call";
     EXPECT_TRUE(a.sinks[kOther].state == ACMP_PRB_W_RESP && a.sinks[kOther].timer_deadline == other && fk.at[1] == other)
         << "X6 the other interface's timer is untouched";
     call(1u);
@@ -672,6 +672,26 @@ TEST_F(AcmpExpiry, TheProbeHeldFirstTakesTheNextFreeSlotWhicheverInterfaceIsServ
             }
         }
     }
+}
+
+// REQ: ACMP-15, ACMP-06
+TEST_F(AcmpExpiry, AHeldProbeWhoseTalkerAgedDoesNotLeaveInTheOtherInterfacesCall) {
+    const std::uint32_t start = fk.now;
+    bind(kOther);
+    available(kTkA, 1u, 1u);
+    fill();
+    fk.now = start + spec::TMR_NO_RESP_MS;
+    call(1u);
+    const acmp_sink& s = a.sinks[kOther];
+    fk.now = start + spec::VALID_TIME_UNIT_MS;
+    ASSERT_TRUE(s.probe_held && s.discovered && s.adp_deadline == fk.now)
+        << "X17 the retry of interface 1 is held until its talker's discovery ends";
+    free_slot();
+    call();
+    EXPECT_TRUE(fk.sent.empty() && a.owed_count == ACMP_OWED_MAX - 1u)
+        << "X17 no probe is made for a talker that aged while its probe was held";
+    EXPECT_TRUE(s.state == ACMP_PRB_W_AVAIL && !s.discovered && !s.probe_held && s.timer == ACMP_TIMER_NONE)
+        << "X17 the call of interface 0 ends the discovery of interface 1's sink";
 }
 
 // REQ: ACMP-15, ACMP-12

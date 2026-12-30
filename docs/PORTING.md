@@ -334,7 +334,7 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 | `admitted`, `admitted_talker` | Admission state last supplied to the ingress port for that sink. |
 | `published_bound`, `published_started`, `published_stream` | Last triple supplied to `ports->publish`, preserved across sink reset and rollback. |
 | `change_owed` | Owed frames whose acceptance releases this sink's pending change. |
-| `held_number` | `probes_held` as it was when the probe was first held; the lowest number leaves first. Numbers are compared across their wrap: only 2^31 holds without one free slot could mistake the order. |
+| `held_number` | `probes_held` as it was when the probe was first held; the lowest number leaves first. Numbers are compared across their wrap: the order holds while fewer than 2^31 new numbers are given out during the wait of the oldest held probe. |
 | `reported` | View last reported through `env->changed`. |
 | `saved` | Binding record last announced through `env->persist`. |
 | `acmp_owed.interface`, `frame` | Output interface and complete frame waiting for room. |
@@ -354,7 +354,7 @@ The [public storage](../include/acmp.h) lets callers allocate fixed instances. T
 ### ACMP expiries in one call
 
 [ACMP-15](REQUIREMENTS.md#acmp-expiries-in-one-call) limits what one `acmp_timer_expired` call serves to `ACMP_EXPIRIES_PER_CALL` due timers, 2 by default. A build may define another whole number of at least 1.
-The limit is per interface: a dispatch pass that calls it for each of n interfaces serves up to n times as many.
+The limit is per call. While a slot is free, a held probe of any interface can take a place in it, or the due discovery of its sink in its stead; every other timer served belongs to the interface of the call. A dispatch pass that calls it for each of n interfaces serves up to n times as many.
 The sink with the longest overdue timer is served first, the lowest sink index on a tie; only a [held probe](#acmp-owed-bound) that finds a slot free goes before it, also one of another interface. At that sink a due discovery ends before its connection timer is served, so no probe goes to a talker that has just aged.
 Every expiry served counts one: an aged discovery, a probe that leaves or is owed, and a second expiry of the same sink in the call. A probe that is only held counts none, so held probes keep no other timer waiting.
 The timers left keep their state and deadlines. The port gets the oldest of them again through `ports->timer`, and that deadline is then due: now or past.
